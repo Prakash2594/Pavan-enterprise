@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { User as FirebaseUser, onAuthStateChanged } from "firebase/auth";
-import { auth, handleRedirectResult } from "@/lib/auth";
+import { auth } from "@/lib/firebase";
+import { handleRedirectResult } from "@/lib/auth";
 import type { AppUser } from "@/lib/auth";
 
 interface AuthContextType {
