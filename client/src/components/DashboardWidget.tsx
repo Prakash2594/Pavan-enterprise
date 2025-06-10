@@ -11,6 +11,4 @@ export default function DashboardWidget({ title, children, className = "" }: Das
         {title}
       </h3>
       {children}
-    </div>
-  );
-}
+    </div
