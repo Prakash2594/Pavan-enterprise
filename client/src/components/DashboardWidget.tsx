@@ -3,7 +3,6 @@ interface DashboardWidgetProps {
   children: React.ReactNode;
   className?: string;
 }
-
 export default function DashboardWidget({ title, children, className = "" }: DashboardWidgetProps) {
   return (
     <div className={`bg-white rounded-xl shadow-sm hover:shadow-md transition-shadow p-6 ${className}`}>
