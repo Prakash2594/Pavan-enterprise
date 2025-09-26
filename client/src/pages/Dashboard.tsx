@@ -12,7 +12,7 @@ export default function Dashboard() {
   const { appUser } = useAuth();
   const { currency } = useApp();
 
-  const { data: stats, isLoading } = useQuery({
+  const { data: stats = {}, isLoading } = useQuery<any>({
     queryKey: ["/api/dashboard/stats"],
     enabled: !!appUser,
   });
@@ -43,14 +43,14 @@ export default function Dashboard() {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         <StatsCard
           title="Total Sales"
-          value={formatCurrency(stats?.totalSales || 0)}
+          value={formatCurrency(stats.totalSales || 0)}
           subtitle="+12.5% from last month"
           icon={TrendingUp}
           trend="up"
         />
         <StatsCard
           title="Active Leads"
-          value={stats?.activeLeads || 0}
+          value={stats.activeLeads || 0}
           subtitle="23 need follow-up"
           icon={Users}
           iconColor="text-accent"
@@ -58,7 +58,7 @@ export default function Dashboard() {
         />
         <StatsCard
           title="Stock Alerts"
-          value={stats?.stockAlerts || 0}
+          value={stats.stockAlerts || 0}
           subtitle="Items below threshold"
           icon={AlertTriangle}
           trend="down"
@@ -67,7 +67,7 @@ export default function Dashboard() {
         />
         <StatsCard
           title="Monthly Revenue"
-          value={formatCurrency(stats?.monthlyRevenue || 0)}
+          value={formatCurrency(stats.monthlyRevenue || 0)}
           subtitle={`Target: ${formatCurrency(1000000)}`}
           icon={DollarSign}
           iconColor="text-green-500"
@@ -105,7 +105,7 @@ export default function Dashboard() {
         {/* Lead Pipeline */}
         <DashboardWidget title="Lead Pipeline">
           <div className="space-y-4">
-            {stats?.leadsByStatus?.map((stage: any, index: number) => {
+            {stats.leadsByStatus?.map((stage: any, index: number) => {
               const colors = [
                 { bg: "bg-primary", text: "text-primary" },
                 { bg: "bg-accent", text: "text-accent" },
@@ -169,7 +169,7 @@ export default function Dashboard() {
               </Button>
             </div>
             <div className="space-y-4">
-              {stats?.recentOrders?.length ? (
+              {stats.recentOrders?.length ? (
                 stats.recentOrders.slice(0, 3).map((order: any) => (
                   <div key={order.id} className="flex items-center justify-between p-4 border border-gray-100 rounded-xl hover:bg-neutral-light transition-colors">
                     <div className="flex items-center space-x-4">
@@ -222,13 +222,13 @@ export default function Dashboard() {
           </div>
 
           {/* Stock Alert Widget */}
-          {stats?.stockAlerts > 0 && (
+          {(stats.stockAlerts || 0) > 0 && (
             <div className="mt-6 p-4 bg-red-50 border border-red-200 rounded-xl">
               <div className="flex items-center space-x-2 mb-2">
                 <AlertTriangle className="w-4 h-4 text-red-500" />
                 <span className="text-sm font-medium text-red-700">Low Stock Alert</span>
               </div>
-              <p className="text-xs text-red-600 mb-2">{stats.stockAlerts} items are running low on stock</p>
+              <p className="text-xs text-red-600 mb-2">{stats.stockAlerts || 0} items are running low on stock</p>
               <Button variant="ghost" size="sm" className="text-red-700 hover:text-red-800 p-0 h-auto">
                 Manage Inventory →
               </Button>

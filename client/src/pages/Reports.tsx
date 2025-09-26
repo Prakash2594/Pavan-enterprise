@@ -5,10 +5,11 @@ import { useApp } from "@/contexts/AppContext";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Label } from "@/components/ui/label";
 import { DatePickerWithRange } from "@/components/ui/date-range-picker";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Download, FileText, BarChart3, TrendingUp, DollarSign, Package } from "lucide-react";
+import { Download, FileText, BarChart3, TrendingUp, DollarSign, Package, AlertTriangle, Users } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import type { Order, Product, Lead } from "@shared/schema";
 import { DateRange } from "react-day-picker";
@@ -26,25 +27,25 @@ export default function Reports() {
   const [reportType, setReportType] = useState("sales");
 
   // Fetch orders
-  const { data: orders = [], isLoading: ordersLoading } = useQuery({
+  const { data: orders = [], isLoading: ordersLoading } = useQuery<Order[]>({
     queryKey: ["/api/orders"],
     enabled: !!appUser,
   });
 
   // Fetch products
-  const { data: products = [] } = useQuery({
+  const { data: products = [] } = useQuery<Product[]>({
     queryKey: ["/api/products"],
     enabled: !!appUser,
   });
 
   // Fetch leads
-  const { data: leads = [] } = useQuery({
+  const { data: leads = [] } = useQuery<Lead[]>({
     queryKey: ["/api/leads"],
     enabled: !!appUser,
   });
 
   // Fetch dashboard stats
-  const { data: stats } = useQuery({
+  const { data: stats = {} } = useQuery<any>({
     queryKey: ["/api/dashboard/stats"],
     enabled: !!appUser,
   });

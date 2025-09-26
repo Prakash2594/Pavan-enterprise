@@ -12,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { Plus, Phone, Mail, Building, User, Calendar, MoreHorizontal } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import type { Lead, InsertLead } from "@shared/schema";
+import type { Lead, InsertLead, User as UserType } from "@shared/schema";
 
 const statusColumns = [
   { id: "New", title: "New Leads", color: "bg-blue-100 text-blue-800" },
@@ -34,13 +34,13 @@ export default function CRM() {
   });
 
   // Fetch leads
-  const { data: leads = [], isLoading } = useQuery({
+  const { data: leads = [], isLoading } = useQuery<Lead[]>({
     queryKey: ["/api/leads"],
     enabled: !!appUser,
   });
 
   // Fetch users for assignment
-  const { data: users = [] } = useQuery({
+  const { data: users = [] } = useQuery<UserType[]>({
     queryKey: ["/api/users"],
     enabled: !!appUser,
   });
