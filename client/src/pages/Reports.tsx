@@ -342,7 +342,7 @@ export default function Reports() {
                       </TableCell>
                     </TableRow>
                   ))}
-                  {filteredOrders.length === 0 && (
+                  {dateFilteredOrders.length === 0 && (
                     <TableRow>
                       <TableCell colSpan={6} className="text-center py-8">
                         <FileText className="w-12 h-12 text-gray-300 mx-auto mb-4" />
