@@ -1,6 +1,7 @@
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/contexts/AuthContext";
 import { useApp } from "@/contexts/AppContext";
+import { usePermissions } from "@/hooks/usePermissions";
 import { 
   LayoutDashboard, 
   Users, 
@@ -12,25 +13,27 @@ import {
   ChevronRight
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 
 const navigationItems = [
-  { href: "/dashboard", icon: LayoutDashboard, label: "Dashboard", roles: ["Admin", "Sales", "Inventory", "Cashier"] },
-  { href: "/crm", icon: Users, label: "CRM", roles: ["Admin", "Sales"] },
-  { href: "/inventory", icon: Package, label: "Inventory", roles: ["Admin", "Inventory"] },
-  { href: "/pos", icon: ShoppingCart, label: "POS", roles: ["Admin", "Cashier"] },
-  { href: "/reports", icon: BarChart3, label: "Reports", roles: ["Admin"] },
-  { href: "/settings", icon: Settings, label: "Settings", roles: ["Admin"] },
+  { href: "/dashboard", icon: LayoutDashboard, label: "Dashboard", module: null },
+  { href: "/crm", icon: Users, label: "CRM", module: "CRM" as const },
+  { href: "/inventory", icon: Package, label: "Inventory", module: "INVENTORY" as const },
+  { href: "/pos", icon: ShoppingCart, label: "POS", module: "POS" as const },
+  { href: "/reports", icon: BarChart3, label: "Reports", module: "REPORTS" as const },
+  { href: "/settings", icon: Settings, label: "Settings", module: "SETTINGS" as const },
 ];
 
 export default function Sidebar() {
   const [location] = useLocation();
   const { appUser } = useAuth();
   const { sidebarCollapsed, setSidebarCollapsed } = useApp();
+  const { canAccessModule, getModuleAccessLabel } = usePermissions();
 
   if (!appUser) return null;
 
   const filteredNavigation = navigationItems.filter(item => 
-    item.roles.includes(appUser.role)
+    item.module === null || canAccessModule(item.module)
   );
 
   return (
@@ -53,6 +56,7 @@ export default function Sidebar() {
             {filteredNavigation.map((item) => {
               const Icon = item.icon;
               const isActive = location === item.href;
+              const accessLabel = item.module ? getModuleAccessLabel(item.module) : null;
               
               return (
                 <Link key={item.href} href={item.href}>
@@ -63,7 +67,14 @@ export default function Sidebar() {
                   } ${sidebarCollapsed ? 'justify-center' : 'space-x-3'}`}>
                     <Icon className="w-5 h-5" />
                     {!sidebarCollapsed && (
-                      <span className="font-medium">{item.label}</span>
+                      <div className="flex items-center justify-between flex-1">
+                        <span className="font-medium">{item.label}</span>
+                        {accessLabel && accessLabel !== "✅ Full Access" && (
+                          <Badge variant="secondary" className="text-xs ml-2">
+                            {accessLabel.replace(/[✅👁️📝🔐🔒]/g, '').trim()}
+                          </Badge>
+                        )}
+                      </div>
                     )}
                   </div>
                 </Link>
