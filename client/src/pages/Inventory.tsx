@@ -27,8 +27,8 @@ export default function Inventory() {
   const [isAddProductOpen, setIsAddProductOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState<string>("");
-  const [stockFilter, setStockFilter] = useState<string>("");
+  const [selectedCategory, setSelectedCategory] = useState<string>("all");
+  const [stockFilter, setStockFilter] = useState<string>("all");
   const [newProduct, setNewProduct] = useState<Partial<InsertProduct>>({
     quantity: 0,
     threshold: 10,
@@ -183,8 +183,8 @@ export default function Inventory() {
   const filteredProducts = products.filter((product: Product) => {
     const matchesSearch = product.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
                          product.sku.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesCategory = !selectedCategory || product.categoryId?.toString() === selectedCategory;
-    const matchesStock = !stockFilter || 
+    const matchesCategory = selectedCategory === "all" || product.categoryId?.toString() === selectedCategory;
+    const matchesStock = stockFilter === "all" || 
                         (stockFilter === "low" && product.quantity !== null && product.threshold !== null && product.quantity <= product.threshold) ||
                         (stockFilter === "out" && (product.quantity === null || product.quantity === 0));
     
@@ -464,7 +464,7 @@ export default function Inventory() {
                 <SelectValue placeholder="All categories" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">All categories</SelectItem>
+                <SelectItem value="all">All categories</SelectItem>
                 {categories.map((category: Category) => (
                   <SelectItem key={category.id} value={category.id.toString()}>
                     {category.name}
@@ -478,7 +478,7 @@ export default function Inventory() {
                 <SelectValue placeholder="Stock status" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">All stock</SelectItem>
+                <SelectItem value="all">All stock</SelectItem>
                 <SelectItem value="low">Low stock</SelectItem>
                 <SelectItem value="out">Out of stock</SelectItem>
               </SelectContent>
@@ -486,8 +486,8 @@ export default function Inventory() {
             
             <Button variant="outline" onClick={() => {
               setSearchTerm("");
-              setSelectedCategory("");
-              setStockFilter("");
+              setSelectedCategory("all");
+              setStockFilter("all");
             }}>
               Clear Filters
             </Button>
