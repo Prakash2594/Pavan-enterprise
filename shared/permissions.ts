@@ -7,7 +7,7 @@ export interface Permission {
   canDelete: boolean;
   canView: boolean;
   needsApproval?: boolean;
-  restrictions?: string[];
+  restrictions?: readonly string[];
 }
 
 export const PERMISSIONS = {
