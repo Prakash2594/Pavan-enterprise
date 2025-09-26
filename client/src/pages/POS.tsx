@@ -43,7 +43,7 @@ export default function POS() {
   const [isListening, setIsListening] = useState(false);
 
   // Fetch products
-  const { data: products = [], isLoading } = useQuery({
+  const { data: products = [], isLoading } = useQuery<Product[]>({
     queryKey: ["/api/products"],
     enabled: !!appUser,
   });
