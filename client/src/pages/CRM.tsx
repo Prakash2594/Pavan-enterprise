@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
+import { usePermissions } from "@/hooks/usePermissions";
 import { apiRequest } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,7 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Phone, Mail, Building, User, Calendar, MoreHorizontal } from "lucide-react";
+import { Plus, Phone, Mail, Building, User, Calendar, MoreHorizontal, Info } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import type { Lead, InsertLead, User as UserType } from "@shared/schema";
 
@@ -26,18 +27,31 @@ export default function CRM() {
   const { appUser } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const { canPerformModuleAction, hasRestriction, userRole, isAdmin } = usePermissions();
   
   const [isAddLeadOpen, setIsAddLeadOpen] = useState(false);
   const [newLead, setNewLead] = useState<Partial<InsertLead>>({
     status: "New",
     assignedTo: appUser?.id,
   });
+  
+  // Role-specific restrictions
+  const isViewOnly = hasRestriction("CRM", "delivery_info_only"); // Inventory users
+  const isOwnDataOnly = hasRestriction("CRM", "own_leads_only"); // Sales users
+  const canCreate = canPerformModuleAction("CRM", "create") && !isViewOnly;
+  const canEdit = canPerformModuleAction("CRM", "edit") && !isViewOnly;
+  const canDelete = canPerformModuleAction("CRM", "delete") && !isViewOnly;
 
-  // Fetch leads
-  const { data: leads = [], isLoading } = useQuery<Lead[]>({
+  // Fetch leads with role-based filtering
+  const { data: allLeads = [], isLoading } = useQuery<Lead[]>({
     queryKey: ["/api/leads"],
     enabled: !!appUser,
   });
+
+  // Filter leads based on user role
+  const leads = isOwnDataOnly 
+    ? allLeads.filter(lead => lead.assignedTo === appUser?.id)
+    : allLeads;
 
   // Fetch users for assignment
   const { data: users = [] } = useQuery<UserType[]>({
@@ -140,14 +154,29 @@ export default function CRM() {
     <div className="space-y-6">
       {/* Header */}
       <div className="flex justify-between items-center">
-        <h1 className="text-2xl font-bold text-neutral-dark">CRM Dashboard</h1>
-        <Dialog open={isAddLeadOpen} onOpenChange={setIsAddLeadOpen}>
-          <DialogTrigger asChild>
-            <Button className="bg-primary hover:bg-blue-700">
-              <Plus className="w-4 h-4 mr-2" />
-              Add Lead
-            </Button>
-          </DialogTrigger>
+        <div>
+          <h1 className="text-2xl font-bold text-neutral-dark">CRM Dashboard</h1>
+          {isViewOnly && (
+            <p className="text-sm text-orange-600 mt-1">
+              <Info className="w-4 h-4 inline mr-1" />
+              View-only access - Customer delivery information
+            </p>
+          )}
+          {isOwnDataOnly && (
+            <p className="text-sm text-blue-600 mt-1">
+              <Info className="w-4 h-4 inline mr-1" />
+              Showing only your assigned leads
+            </p>
+          )}
+        </div>
+        {canCreate && (
+          <Dialog open={isAddLeadOpen} onOpenChange={setIsAddLeadOpen}>
+            <DialogTrigger asChild>
+              <Button className="bg-primary hover:bg-blue-700">
+                <Plus className="w-4 h-4 mr-2" />
+                Add Lead
+              </Button>
+            </DialogTrigger>
           <DialogContent>
             <DialogHeader>
               <DialogTitle>Add New Lead</DialogTitle>
@@ -253,6 +282,7 @@ export default function CRM() {
             </form>
           </DialogContent>
         </Dialog>
+        )}
       </div>
 
       {/* Kanban Board */}
@@ -275,21 +305,27 @@ export default function CRM() {
                     <CardHeader className="pb-3">
                       <div className="flex items-start justify-between">
                         <CardTitle className="text-sm font-medium">{lead.name}</CardTitle>
-                        <Select
-                          value={lead.status}
-                          onValueChange={(value) => handleStatusChange(lead.id, value)}
-                        >
-                          <SelectTrigger className="w-4 h-4 border-0 p-0">
-                            <MoreHorizontal className="w-4 h-4 text-gray-400" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {statusColumns.map((status) => (
-                              <SelectItem key={status.id} value={status.id}>
-                                {status.title}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                        {canEdit && (!isOwnDataOnly || lead.assignedTo === appUser?.id) ? (
+                          <Select
+                            value={lead.status}
+                            onValueChange={(value) => handleStatusChange(lead.id, value)}
+                          >
+                            <SelectTrigger className="w-4 h-4 border-0 p-0">
+                              <MoreHorizontal className="w-4 h-4 text-gray-400" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {statusColumns.map((status) => (
+                                <SelectItem key={status.id} value={status.id}>
+                                  {status.title}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        ) : (
+                          <Badge variant="secondary" className={statusColumns.find(s => s.id === lead.status)?.color}>
+                            {statusColumns.find(s => s.id === lead.status)?.title}
+                          </Badge>
+                        )}
                       </div>
                       {lead.company && (
                         <div className="flex items-center text-xs text-gray-500">
