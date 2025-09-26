@@ -28,11 +28,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      // Handle redirect result for Google sign-in
+      // If Firebase user exists, try to get app user data from backend
       try {
+        // Get user data from our backend using the Firebase user email
+        const response = await fetch('/api/users');
+        if (response.ok) {
+          const users = await response.json();
+          const appUser = users.find((u: any) => u.email === user.email);
+          if (appUser) {
+            setAppUser(appUser);
+          } else {
+            // User exists in Firebase but not in backend
+            setAppUser(null);
+            console.warn("User exists in Firebase but not in backend");
+          }
+        }
+
+        // Handle redirect result for Google sign-in
         await handleRedirectResult();
       } catch (error) {
-        console.error("Error handling redirect:", error);
+        console.error("Error syncing user data:", error);
+        setAppUser(null);
       }
 
       setLoading(false);

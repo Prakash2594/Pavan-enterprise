@@ -154,6 +154,7 @@ export class MemStorage implements IStorage {
       ...user,
       id: this.currentUserId++,
       createdAt: new Date(),
+      isActive: user.isActive ?? true, // Default to true if not provided
     };
     this.users.set(newUser.id, newUser);
     return newUser;
