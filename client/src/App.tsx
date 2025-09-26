@@ -43,22 +43,22 @@ function Router() {
         </ProtectedRoute>
       </Route>
       <Route path="/crm">
-        <ProtectedRoute requiredRoles={["Admin", "Sales"]}>
+        <ProtectedRoute requiredRoles={["Admin", "Sales", "Inventory"]}>
           <CRM />
         </ProtectedRoute>
       </Route>
       <Route path="/inventory">
-        <ProtectedRoute requiredRoles={["Admin", "Inventory"]}>
+        <ProtectedRoute requiredRoles={["Admin", "Inventory", "Sales", "Cashier"]}>
           <Inventory />
         </ProtectedRoute>
       </Route>
       <Route path="/pos">
-        <ProtectedRoute requiredRoles={["Admin", "Cashier"]}>
+        <ProtectedRoute requiredRoles={["Admin", "Cashier", "Sales", "Inventory"]}>
           <POS />
         </ProtectedRoute>
       </Route>
       <Route path="/reports">
-        <ProtectedRoute requiredRoles={["Admin"]}>
+        <ProtectedRoute requiredRoles={["Admin", "Sales", "Inventory", "Cashier"]}>
           <Reports />
         </ProtectedRoute>
       </Route>
