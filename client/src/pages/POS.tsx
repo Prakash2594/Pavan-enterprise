@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import { useApp } from "@/contexts/AppContext";
+import { usePermissions } from "@/hooks/usePermissions";
 import { apiRequest } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,7 +12,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { Search, Scan, Mic, Plus, Minus, Trash2, ShoppingCart, Printer, Download } from "lucide-react";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { Search, Scan, Mic, Plus, Minus, Trash2, ShoppingCart, Printer, Download, Eye, AlertTriangle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import type { Product, InsertOrder, InsertOrderItem } from "@shared/schema";
 
@@ -32,6 +34,7 @@ export default function POS() {
   const { currency } = useApp();
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const { canPerformModuleAction, hasRestriction, needsApproval, userRole, isAdmin } = usePermissions();
   
   const [searchTerm, setSearchTerm] = useState("");
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -41,6 +44,14 @@ export default function POS() {
   const [isInvoiceOpen, setIsInvoiceOpen] = useState(false);
   const [lastOrder, setLastOrder] = useState<any>(null);
   const [isListening, setIsListening] = useState(false);
+  const [showApprovalDialog, setShowApprovalDialog] = useState(false);
+  const [pendingAction, setPendingAction] = useState<string>("");
+  
+  // Role-specific restrictions
+  const isViewOnly = hasRestriction("POS", "price_stock_only");
+  const isQuotesOnly = hasRestriction("POS", "quotes_orders_only");
+  const canBill = canPerformModuleAction("POS", "create") && (userRole === "Cashier" || isAdmin);
+  const maxDiscountWithoutApproval = userRole === "Sales" ? 5 : 100; // Sales can give max 5% discount without approval
 
   // Fetch products
   const { data: products = [], isLoading } = useQuery<Product[]>({
@@ -118,6 +129,16 @@ export default function POS() {
   };
 
   const addToCart = (product: Product) => {
+    // Check if user has permission to add items to cart
+    if (isViewOnly) {
+      toast({
+        variant: "destructive",
+        title: "Access Restricted",
+        description: "You can only view product information. Adding to cart is not allowed.",
+      });
+      return;
+    }
+
     if (product.quantity === 0) {
       toast({
         variant: "destructive",
@@ -212,11 +233,45 @@ export default function POS() {
       return;
     }
 
+    // Check discount approval requirements
+    const discountPercentage = (discount / calculateSubtotal()) * 100;
+    if (userRole === "Sales" && discountPercentage > maxDiscountWithoutApproval) {
+      setPendingAction("high_discount");
+      setShowApprovalDialog(true);
+      return;
+    }
+
+    // Check billing permissions
+    if (isQuotesOnly && !canBill) {
+      setPendingAction("billing_required");
+      setShowApprovalDialog(true);
+      return;
+    }
+
+    if (isViewOnly) {
+      toast({
+        variant: "destructive",
+        title: "Access Restricted",
+        description: "You can only view product information. Billing is not allowed.",
+      });
+      return;
+    }
+
+    processCheckout();
+  };
+
+  const processCheckout = () => {
     const subtotal = calculateSubtotal();
     const tax = calculateTax(subtotal);
     const total = calculateTotal();
     
     const orderNumber = `ORD-${Date.now()}`;
+    
+    // Set order status based on user role
+    let orderStatus = "Completed";
+    if (isQuotesOnly && userRole === "Sales") {
+      orderStatus = "Quote"; // Sales creates quotes, not completed orders
+    }
     
     const order: InsertOrder = {
       orderNumber,
@@ -230,7 +285,7 @@ export default function POS() {
       discount: discount.toString(),
       total: total.toString(),
       paymentMethod,
-      status: "Completed",
+      status: orderStatus,
     };
 
     const items: InsertOrderItem[] = cart.map(item => ({
@@ -502,13 +557,42 @@ export default function POS() {
                   </div>
                 </div>
 
-                <Button 
-                  className="w-full bg-primary hover:bg-blue-700" 
-                  onClick={handleCheckout}
-                  disabled={createOrderMutation.isPending}
-                >
-                  {createOrderMutation.isPending ? "Processing..." : "Complete Sale"}
-                </Button>
+                <div className="space-y-2">
+                  {/* Role-specific warnings */}
+                  {isViewOnly && (
+                    <div className="flex items-center p-2 bg-orange-50 border border-orange-200 rounded-lg">
+                      <Eye className="w-4 h-4 text-orange-500 mr-2" />
+                      <span className="text-sm text-orange-700">View-only access - Billing restricted</span>
+                    </div>
+                  )}
+                  
+                  {isQuotesOnly && !canBill && (
+                    <div className="flex items-center p-2 bg-blue-50 border border-blue-200 rounded-lg">
+                      <AlertTriangle className="w-4 h-4 text-blue-500 mr-2" />
+                      <span className="text-sm text-blue-700">Quote mode - Billing requires Cashier approval</span>
+                    </div>
+                  )}
+
+                  {userRole === "Sales" && discount > 0 && (
+                    <div className="flex items-center p-2 bg-yellow-50 border border-yellow-200 rounded-lg">
+                      <AlertTriangle className="w-4 h-4 text-yellow-500 mr-2" />
+                      <span className="text-sm text-yellow-700">
+                        Discounts over {maxDiscountWithoutApproval}% require approval
+                      </span>
+                    </div>
+                  )}
+
+                  <Button 
+                    className="w-full bg-primary hover:bg-blue-700" 
+                    onClick={handleCheckout}
+                    disabled={createOrderMutation.isPending || isViewOnly}
+                  >
+                    {createOrderMutation.isPending ? "Processing..." : 
+                     isViewOnly ? "View Only Mode" :
+                     isQuotesOnly && !canBill ? "Create Quote" : 
+                     "Complete Sale"}
+                  </Button>
+                </div>
               </CardContent>
             </Card>
           )}
@@ -602,6 +686,40 @@ export default function POS() {
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Approval Dialog */}
+      <AlertDialog open={showApprovalDialog} onOpenChange={setShowApprovalDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Approval Required</AlertDialogTitle>
+            <AlertDialogDescription>
+              {pendingAction === "high_discount" && 
+                `This discount (${((discount / calculateSubtotal()) * 100).toFixed(1)}%) exceeds the maximum allowed for Sales role (${maxDiscountWithoutApproval}%). Please request approval from an Admin or Cashier.`
+              }
+              {pendingAction === "billing_required" && 
+                `Sales role can only create quotes. To complete this as a sale, please request approval from a Cashier.`
+              }
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={() => {
+              if (pendingAction === "high_discount") {
+                toast({
+                  title: "Approval Requested",
+                  description: "High discount approval has been requested. Admin/Cashier will review.",
+                });
+              } else if (pendingAction === "billing_required") {
+                // Create as quote instead
+                processCheckout();
+              }
+              setShowApprovalDialog(false);
+            }}>
+              {pendingAction === "high_discount" ? "Request Approval" : "Create as Quote"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
