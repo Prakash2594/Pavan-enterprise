@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import { useApp } from "@/contexts/AppContext";
+import { usePermissions } from "@/hooks/usePermissions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -9,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { DatePickerWithRange } from "@/components/ui/date-range-picker";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Download, FileText, BarChart3, TrendingUp, DollarSign, Package, AlertTriangle, Users } from "lucide-react";
+import { Download, FileText, BarChart3, TrendingUp, DollarSign, Package, AlertTriangle, Users, Info } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import type { Order, Product, Lead } from "@shared/schema";
 import { DateRange } from "react-day-picker";
@@ -19,12 +20,30 @@ export default function Reports() {
   const { appUser } = useAuth();
   const { currency } = useApp();
   const { toast } = useToast();
+  const { canPerformModuleAction, hasRestriction, userRole, isAdmin } = usePermissions();
   
   const [dateRange, setDateRange] = useState<DateRange | undefined>({
     from: addDays(new Date(), -30),
     to: new Date(),
   });
-  const [reportType, setReportType] = useState("sales");
+  
+  // Role-specific restrictions for report access
+  const availableReports = getAvailableReports();
+  const [reportType, setReportType] = useState(availableReports[0]?.value || "sales");
+  
+  function getAvailableReports() {
+    const allReports = [
+      { value: "sales", label: "Sales Reports", roles: ["Admin", "Sales"] },
+      { value: "inventory", label: "Stock Reports", roles: ["Admin", "Inventory"] },
+      { value: "leads", label: "Customer Reports", roles: ["Admin", "Sales"] },
+      { value: "shift", label: "Shift Reports", roles: ["Admin", "Cashier"] },
+      { value: "financial", label: "Financial Reports", roles: ["Admin"] },
+    ];
+
+    return allReports.filter(report => 
+      isAdmin || report.roles.includes(userRole || "")
+    );
+  }
 
   // Fetch orders
   const { data: orders = [], isLoading: ordersLoading } = useQuery<Order[]>({
@@ -39,10 +58,13 @@ export default function Reports() {
   });
 
   // Fetch leads
-  const { data: leads = [] } = useQuery<Lead[]>({
+  const { data: allLeads = [] } = useQuery<Lead[]>({
     queryKey: ["/api/leads"],
     enabled: !!appUser,
   });
+
+  // Filter data based on user role
+  const leads = userRole === "Sales" ? allLeads.filter(lead => lead.assignedTo === appUser?.id) : allLeads;
 
   // Fetch dashboard stats
   const { data: stats = {} } = useQuery<any>({
@@ -89,7 +111,7 @@ export default function Reports() {
 
   const generateSalesCSV = () => {
     const headers = ["Order Number", "Date", "Customer", "Total", "Payment Method", "Status"];
-    const rows = filteredOrders.map((order: Order) => [
+    const rows = orders.map((order: Order) => [
       order.orderNumber,
       new Date(order.createdAt!).toLocaleDateString(),
       order.customerName || "Walk-in Customer",
@@ -132,17 +154,18 @@ export default function Reports() {
     return [headers, ...rows].map(row => row.join(",")).join("\n");
   };
 
-  const filteredOrders = orders.filter((order: Order) => {
+  // Filter orders by date range
+  const dateFilteredOrders = orders.filter((order: Order) => {
     if (!dateRange?.from || !dateRange?.to) return true;
     const orderDate = new Date(order.createdAt!);
     return orderDate >= dateRange.from && orderDate <= dateRange.to;
   });
 
   const calculateSalesMetrics = () => {
-    const totalRevenue = filteredOrders.reduce((sum: number, order: Order) => 
+    const totalRevenue = dateFilteredOrders.reduce((sum: number, order: Order) => 
       sum + parseFloat(order.total), 0
     );
-    const totalOrders = filteredOrders.length;
+    const totalOrders = dateFilteredOrders.length;
     const averageOrderValue = totalOrders > 0 ? totalRevenue / totalOrders : 0;
     
     return { totalRevenue, totalOrders, averageOrderValue };
@@ -190,16 +213,26 @@ export default function Reports() {
     <div className="space-y-6">
       {/* Header */}
       <div className="flex justify-between items-center">
-        <h1 className="text-2xl font-bold text-neutral-dark">Reports & Analytics</h1>
+        <div>
+          <h1 className="text-2xl font-bold text-neutral-dark">Reports & Analytics</h1>
+          {!isAdmin && (
+            <p className="text-sm text-blue-600 mt-1">
+              <Info className="w-4 h-4 inline mr-1" />
+              Showing {userRole}-specific reports only
+            </p>
+          )}
+        </div>
         <div className="flex items-center space-x-4">
           <Select value={reportType} onValueChange={setReportType}>
             <SelectTrigger className="w-48">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="sales">Sales Report</SelectItem>
-              <SelectItem value="inventory">Inventory Report</SelectItem>
-              <SelectItem value="leads">Leads Report</SelectItem>
+              {availableReports.map((report) => (
+                <SelectItem key={report.value} value={report.value}>
+                  {report.label}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
           <Button onClick={handleExportCSV} className="bg-primary hover:bg-blue-700">
@@ -282,7 +315,7 @@ export default function Reports() {
           {/* Sales Table */}
           <Card>
             <CardHeader>
-              <CardTitle>Sales Transactions ({filteredOrders.length})</CardTitle>
+              <CardTitle>Sales Transactions ({dateFilteredOrders.length})</CardTitle>
             </CardHeader>
             <CardContent>
               <Table>
@@ -297,7 +330,7 @@ export default function Reports() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredOrders.map((order: Order) => (
+                  {dateFilteredOrders.map((order: Order) => (
                     <TableRow key={order.id}>
                       <TableCell className="font-mono">{order.orderNumber}</TableCell>
                       <TableCell>{new Date(order.createdAt!).toLocaleDateString()}</TableCell>
