@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import { useApp } from "@/contexts/AppContext";
+import { usePermissions } from "@/hooks/usePermissions";
 import { apiRequest } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,7 +13,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Plus, Search, Package, AlertTriangle, Edit, Trash2, Filter } from "lucide-react";
+import { Plus, Search, Package, AlertTriangle, Edit, Trash2, Filter, Info, Eye } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import type { Product, InsertProduct, Category, Supplier } from "@shared/schema";
 
@@ -21,6 +22,7 @@ export default function Inventory() {
   const { currency } = useApp();
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const { canPerformModuleAction, hasRestriction, userRole, isAdmin } = usePermissions();
   
   const [isAddProductOpen, setIsAddProductOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
@@ -32,6 +34,13 @@ export default function Inventory() {
     threshold: 10,
     isActive: true,
   });
+
+  // Role-specific restrictions
+  const isViewOnly = hasRestriction("INVENTORY", "product_details_only"); // Sales and Cashier users
+  const canRequestProducts = hasRestriction("INVENTORY", "product_requests_only"); // Sales users
+  const canCreate = canPerformModuleAction("INVENTORY", "create") && !isViewOnly;
+  const canEdit = canPerformModuleAction("INVENTORY", "edit") && !isViewOnly;
+  const canDelete = canPerformModuleAction("INVENTORY", "delete") && !isViewOnly;
 
   // Fetch products
   const { data: products = [], isLoading: productsLoading } = useQuery<Product[]>({
@@ -206,20 +215,35 @@ export default function Inventory() {
     <div className="space-y-6">
       {/* Header */}
       <div className="flex justify-between items-center">
-        <h1 className="text-2xl font-bold text-neutral-dark">Inventory Management</h1>
-        <Dialog open={isAddProductOpen} onOpenChange={(open) => {
-          setIsAddProductOpen(open);
-          if (!open) {
-            setEditingProduct(null);
-            resetForm();
-          }
-        }}>
-          <DialogTrigger asChild>
-            <Button className="bg-primary hover:bg-blue-700">
-              <Plus className="w-4 h-4 mr-2" />
-              Add Product
-            </Button>
-          </DialogTrigger>
+        <div>
+          <h1 className="text-2xl font-bold text-neutral-dark">Inventory Management</h1>
+          {isViewOnly && userRole === "Sales" && (
+            <p className="text-sm text-blue-600 mt-1">
+              <Info className="w-4 h-4 inline mr-1" />
+              View-only access - You can request products below
+            </p>
+          )}
+          {isViewOnly && userRole === "Cashier" && (
+            <p className="text-sm text-orange-600 mt-1">
+              <Eye className="w-4 h-4 inline mr-1" />
+              View-only access - Product details for billing
+            </p>
+          )}
+        </div>
+        {canCreate && (
+          <Dialog open={isAddProductOpen} onOpenChange={(open) => {
+            setIsAddProductOpen(open);
+            if (!open) {
+              setEditingProduct(null);
+              resetForm();
+            }
+          }}>
+            <DialogTrigger asChild>
+              <Button className="bg-primary hover:bg-blue-700">
+                <Plus className="w-4 h-4 mr-2" />
+                Add Product
+              </Button>
+            </DialogTrigger>
           <DialogContent className="max-w-2xl">
             <DialogHeader>
               <DialogTitle>{editingProduct ? "Edit Product" : "Add New Product"}</DialogTitle>
@@ -363,6 +387,7 @@ export default function Inventory() {
             </form>
           </DialogContent>
         </Dialog>
+        )}
       </div>
 
       {/* Stats Cards */}
@@ -523,21 +548,49 @@ export default function Inventory() {
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center space-x-2">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleEdit(product)}
-                        >
-                          <Edit className="w-4 h-4" />
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleDelete(product.id)}
-                          disabled={deleteProductMutation.isPending}
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </Button>
+                        {canEdit ? (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleEdit(product)}
+                          >
+                            <Edit className="w-4 h-4" />
+                          </Button>
+                        ) : (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled
+                            title="View-only access"
+                          >
+                            <Eye className="w-4 h-4" />
+                          </Button>
+                        )}
+                        {canDelete && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleDelete(product.id)}
+                            disabled={deleteProductMutation.isPending}
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </Button>
+                        )}
+                        {canRequestProducts && userRole === "Sales" && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              toast({
+                                title: "Product Request",
+                                description: `Request sent for ${product.name}`,
+                              });
+                            }}
+                            title="Request product"
+                          >
+                            <Package className="w-4 h-4" />
+                          </Button>
+                        )}
                       </div>
                     </TableCell>
                   </TableRow>
