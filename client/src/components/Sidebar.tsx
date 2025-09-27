@@ -50,7 +50,11 @@ export default function Sidebar() {
   return (
     <>
       {/* Desktop Sidebar */}
-      <aside className={`fixed left-0 top-0 h-full bg-white shadow-lg transition-all duration-500 ease-in-out z-40 hover:shadow-xl ${sidebarCollapsed ? 'w-16' : 'w-64'}`}>
+      <aside 
+        className={`fixed left-0 top-0 h-full bg-white shadow-lg transition-all duration-500 ease-in-out z-40 hover:shadow-xl ${sidebarCollapsed ? 'w-16' : 'w-64'}`}
+        onMouseEnter={() => setSidebarCollapsed(false)}
+        onMouseLeave={() => setSidebarCollapsed(true)}
+      >
         <div className="p-6">
           {/* Logo */}
           <div className={`flex items-center mb-8 transition-all duration-300 ${sidebarCollapsed ? 'justify-center' : 'space-x-3'}`}>
