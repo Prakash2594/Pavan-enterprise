@@ -97,17 +97,15 @@ export default function Sidebar() {
             })}
           </nav>
 
-          {/* Collapse Button */}
-          <div className="mt-8">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
-              className={`w-full ${sidebarCollapsed ? 'px-2' : ''}`}
-            >
-              {sidebarCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
-              {!sidebarCollapsed && <span className="ml-2">Collapse</span>}
-            </Button>
+          {/* State Indicator */}
+          <div className="mt-8 flex justify-center">
+            <div className="text-gray-400 transition-transform duration-300">
+              {sidebarCollapsed ? (
+                <ChevronRight className="w-4 h-4 animate-pulse" />
+              ) : (
+                <ChevronLeft className="w-4 h-4" />
+              )}
+            </div>
           </div>
         </div>
       </aside>
