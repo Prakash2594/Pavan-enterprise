@@ -23,6 +23,7 @@ export interface AppUser {
 // Sign in with email and password
 export async function signInWithEmail(email: string, password: string) {
   try {
+    // Try Firebase authentication first
     const result = await signInWithEmailAndPassword(auth, email, password);
     
     // Get user data from our backend
@@ -30,8 +31,21 @@ export async function signInWithEmail(email: string, password: string) {
     const data = await response.json();
     
     return { firebaseUser: result.user, appUser: data.user };
-  } catch (error: any) {
-    throw new Error(error.message || "Failed to sign in");
+  } catch (firebaseError: any) {
+    // If Firebase auth fails, try backend-only authentication for existing users
+    if (firebaseError.code === "auth/invalid-credential" || firebaseError.code === "auth/user-not-found") {
+      try {
+        const response = await apiRequest("POST", "/api/auth/login", { email, password });
+        const data = await response.json();
+        
+        // For backend-only users, we don't have a Firebase user object
+        return { firebaseUser: null, appUser: data.user };
+      } catch (backendError: any) {
+        throw new Error("Invalid email or password");
+      }
+    }
+    
+    throw new Error(firebaseError.message || "Failed to sign in");
   }
 }
 

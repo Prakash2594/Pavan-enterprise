@@ -25,41 +25,43 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       setFirebaseUser(user);
       
-      if (!user) {
-        setAppUser(null);
+      // Don't clear appUser if we already have one (for backend-only users)
+      if (!user && !appUser) {
         setLoading(false);
         return;
       }
 
       // If Firebase user exists, try to get app user data from backend
-      try {
-        // Get user data from our backend using the Firebase user email
-        const response = await fetch('/api/users');
-        if (response.ok) {
-          const users = await response.json();
-          const appUser = users.find((u: any) => u.email === user.email);
-          if (appUser) {
-            setAppUser(appUser);
-            setJustLoggedIn(true);
-          } else {
-            // User exists in Firebase but not in backend
-            setAppUser(null);
-            console.warn("User exists in Firebase but not in backend");
+      if (user) {
+        try {
+          // Get user data from our backend using the Firebase user email
+          const response = await fetch('/api/users');
+          if (response.ok) {
+            const users = await response.json();
+            const foundAppUser = users.find((u: any) => u.email === user.email);
+            if (foundAppUser) {
+              setAppUser(foundAppUser);
+              setJustLoggedIn(true);
+            } else {
+              // User exists in Firebase but not in backend
+              setAppUser(null);
+              console.warn("User exists in Firebase but not in backend");
+            }
           }
-        }
 
-        // Handle redirect result for Google sign-in
-        await handleRedirectResult();
-      } catch (error) {
-        console.error("Error syncing user data:", error);
-        setAppUser(null);
+          // Handle redirect result for Google sign-in
+          await handleRedirectResult();
+        } catch (error) {
+          console.error("Error syncing user data:", error);
+          setAppUser(null);
+        }
       }
 
       setLoading(false);
     });
 
     return unsubscribe;
-  }, []);
+  }, [appUser]);
 
   const value = {
     firebaseUser,
