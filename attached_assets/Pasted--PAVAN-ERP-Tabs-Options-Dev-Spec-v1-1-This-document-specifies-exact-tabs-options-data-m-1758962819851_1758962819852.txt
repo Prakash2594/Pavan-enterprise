@@ -1,0 +1,125 @@
+# PAVAN ERP – Tabs, Options & Dev Spec v1.1
+
+This document specifies **exact tabs, options, data models, permissions, workflows, and import/export features** to implement now so the system is end-to-end for a single store (scales later to multi-store). Built for React + Firebase (Auth + Firestore + Storage) + Node/Express server if needed.
+
+---
+
+## 0) Left Sidebar (Final IA)
+
+1. **Dashboard**
+2. **CRM**
+
+   * Leads
+   * Follow-ups (calendar list)
+3. **Inventory**
+
+   * Products
+   * Categories
+   * **Stock Ledger** (movement log)
+   * **Import/Export (Excel)** ✅
+4. **POS**
+
+   * New Sale
+   * **Sales Returns**
+5. **Purchases**
+
+   * **Purchase Orders (Stock In)**
+   * Suppliers
+   * **Supplier Ledger**
+6. **Accounts**
+
+   * **Customer Ledger (Receivables)**
+   * **Expenses**
+   * (Future) Bank/Cash book
+7. **Reports**
+
+   * Sales
+   * Inventory
+   * Purchases
+   * Profit & Loss (basic)
+8. **Notifications** (alerts center)
+9. **Settings**
+
+   * Users & Roles
+   * Store Profile (GST, address, invoice prefix)
+   * Taxes & Rounding
+   * Invoice Template (logo, terms)
+   * Import/Export
+
+---
+
+## 1) Import/Export Enhancements (Excel/CSV)
+
+### 1.1 Import Inventory (Products)
+
+* Admin downloads a **sample Excel template** with predefined headers.
+* Template headers: `name, sku, barcode, category, unit, price_mrp, price_sell, avg_cost, stock_qty, reorder_level, supplier_name`
+* Upload validation:
+
+  * Mandatory: `name, sku`
+  * If category/supplier not exists → auto-create.
+  * Stock values must be numeric.
+* After upload:
+
+  * Products inserted in `products` collection.
+  * Opening stock writes to **Stock Ledger** with ref_type = `OPENING`.
+
+### 1.2 Import Customers
+
+* Download sample template with headers: `name, phone, email, gstin, address, opening_balance, credit_limit`
+* Upload validation:
+
+  * Phone unique check.
+  * Opening balance creates entry in **Customer Ledger** with ref_type = `OPENING`.
+
+### 1.3 Import Suppliers
+
+* Template headers: `name, phone, email, gstin, address, opening_balance`
+* Upload validation:
+
+  * Name/phone unique.
+  * Opening balance creates entry in **Supplier Ledger** with ref_type = `OPENING`.
+
+### 1.4 Export
+
+* Export buttons for:
+
+  * Products list (Excel)
+  * Customers list (Excel)
+  * Suppliers list (Excel)
+  * Stock Ledger, Sales, Purchases, Customer Ledger, Supplier Ledger, Expenses (CSV/Excel).
+
+### 1.5 UI/UX
+
+* **Inventory → Import/Export tab**: 2 buttons → **Download Template**, **Upload Excel**.
+* Success screen: show how many records created/updated.
+* Error log: downloadable CSV of failed rows with reason.
+
+---
+
+## 2) Data Model (no change, just extension)
+
+* `stock_ledger.ref_type` now includes `OPENING` for imported opening stock.
+* `customer_ledger.ref_type` and `supplier_ledger.ref_type` now include `OPENING` for balances.
+
+---
+
+## 3) Testing Checklist (extra for import/export)
+
+* [ ] Download sample product template → fill → upload → products created correctly.
+* [ ] Invalid rows rejected with clear error log.
+* [ ] Stock Ledger entries created for opening stock.
+* [ ] Customer opening balance reflected in ledger and reports.
+* [ ] Exported files open in Excel and match headers.
+
+---
+
+## 4) Developer Notes
+
+* Use libraries: `xlsx` (frontend) or `exceljs` (backend) for parsing/writing Excel.
+* Always store uploaded Excel file temporarily in Firebase Storage (for audit).
+* Batch Firestore writes in chunks of 400 (limit safety).
+
+---
+
+**Deliverable:** Extend Import/Export with Excel templates as specified above. No free-form Excel allowed — only system templates. Must implement error logs and opening ledger entries correctly.

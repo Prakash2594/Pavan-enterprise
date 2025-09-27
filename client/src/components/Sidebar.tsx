@@ -12,7 +12,10 @@ import {
   BarChart3, 
   Settings,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  Truck,
+  Calculator,
+  Bell
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -22,7 +25,10 @@ const navigationItems = [
   { href: "/crm", icon: Users, label: "CRM", module: "CRM" as const },
   { href: "/inventory", icon: Package, label: "Inventory", module: "INVENTORY" as const },
   { href: "/pos", icon: ShoppingCart, label: "POS", module: "POS" as const },
+  { href: "/purchases", icon: Truck, label: "Purchases", module: "PURCHASES" as const },
+  { href: "/accounts", icon: Calculator, label: "Accounts", module: "ACCOUNTS" as const },
   { href: "/reports", icon: BarChart3, label: "Reports", module: "REPORTS" as const },
+  { href: "/notifications", icon: Bell, label: "Notifications", module: "NOTIFICATIONS" as const },
   { href: "/settings", icon: Settings, label: "Settings", module: "SETTINGS" as const },
 ];
 

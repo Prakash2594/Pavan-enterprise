@@ -19,7 +19,10 @@ import Dashboard from "@/pages/Dashboard";
 import CRM from "@/pages/CRM";
 import Inventory from "@/pages/Inventory";
 import POS from "@/pages/POS";
+import Purchases from "@/pages/Purchases";
+import Accounts from "@/pages/Accounts";
 import Reports from "@/pages/Reports";
+import Notifications from "@/pages/Notifications";
 import Settings from "@/pages/Settings";
 import RoleSelection from "@/pages/RoleSelection";
 import NotFound from "@/pages/not-found";
@@ -58,9 +61,24 @@ function Router() {
           <POS />
         </ProtectedRoute>
       </Route>
+      <Route path="/purchases">
+        <ProtectedRoute requiredRoles={["Admin", "Inventory", "Sales"]}>
+          <Purchases />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/accounts">
+        <ProtectedRoute requiredRoles={["Admin", "Sales", "Inventory", "Cashier"]}>
+          <Accounts />
+        </ProtectedRoute>
+      </Route>
       <Route path="/reports">
         <ProtectedRoute requiredRoles={["Admin", "Sales", "Inventory", "Cashier"]}>
           <Reports />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/notifications">
+        <ProtectedRoute requiredRoles={["Admin", "Sales", "Inventory", "Cashier"]}>
+          <Notifications />
         </ProtectedRoute>
       </Route>
       <Route path="/settings">
