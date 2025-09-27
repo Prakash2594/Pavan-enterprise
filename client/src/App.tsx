@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { AppProvider } from "@/contexts/AppContext";
+import { AppConfigProvider } from "@/contexts/AppConfigContext";
 import Layout from "@/components/Layout";
 import ProtectedRoute from "@/components/ProtectedRoute";
 
@@ -77,16 +78,18 @@ function Router() {
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <AppProvider>
-          <TooltipProvider>
-            <Layout>
-              <Router />
-            </Layout>
-            <Toaster />
-          </TooltipProvider>
-        </AppProvider>
-      </AuthProvider>
+      <AppConfigProvider>
+        <AuthProvider>
+          <AppProvider>
+            <TooltipProvider>
+              <Layout>
+                <Router />
+              </Layout>
+              <Toaster />
+            </TooltipProvider>
+          </AppProvider>
+        </AuthProvider>
+      </AppConfigProvider>
     </QueryClientProvider>
   );
 }

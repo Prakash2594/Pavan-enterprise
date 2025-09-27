@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/contexts/AuthContext";
+import { useAppConfig } from "@/contexts/AppConfigContext";
 import { signInWithEmail, signInWithGoogle } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,6 +15,7 @@ export default function Login() {
   const [, setLocation] = useLocation();
   const { setAppUser } = useAuth();
   const { toast } = useToast();
+  const { appName } = useAppConfig();
   
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -62,7 +64,7 @@ export default function Login() {
           <div className="mx-auto mb-4 w-16 h-16 bg-gradient-to-br from-primary to-accent rounded-xl flex items-center justify-center">
             <span className="text-white font-inter font-bold text-2xl">P</span>
           </div>
-          <CardTitle className="text-2xl font-inter font-bold">Welcome to PAVAN</CardTitle>
+          <CardTitle className="text-2xl font-inter font-bold">Welcome to {appName}</CardTitle>
           <CardDescription>Sign in to your account to continue</CardDescription>
         </CardHeader>
         <CardContent>

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/contexts/AuthContext";
+import { useAppConfig } from "@/contexts/AppConfigContext";
 import { createAccount } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,6 +15,7 @@ export default function Signup() {
   const [, setLocation] = useLocation();
   const { setAppUser } = useAuth();
   const { toast } = useToast();
+  const { appName } = useAppConfig();
   
   const [formData, setFormData] = useState({
     name: "",
@@ -50,7 +52,7 @@ export default function Signup() {
       setAppUser(appUser);
       toast({
         title: "Account created!",
-        description: "Welcome to PAVAN. Your account has been created successfully.",
+        description: `Welcome to ${appName}. Your account has been created successfully.`,
       });
       setLocation("/dashboard");
     } catch (error: any) {
@@ -75,7 +77,7 @@ export default function Signup() {
           <div className="mx-auto mb-4 w-16 h-16 bg-gradient-to-br from-primary to-accent rounded-xl flex items-center justify-center">
             <span className="text-white font-inter font-bold text-2xl">P</span>
           </div>
-          <CardTitle className="text-2xl font-inter font-bold">Join PAVAN</CardTitle>
+          <CardTitle className="text-2xl font-inter font-bold">Join {appName}</CardTitle>
           <CardDescription>Create your account to get started</CardDescription>
         </CardHeader>
         <CardContent>
