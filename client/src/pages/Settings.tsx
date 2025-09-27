@@ -52,6 +52,7 @@ export default function Settings() {
   // Permission management state
   const [modifiedPermissions, setModifiedPermissions] = useState<typeof PERMISSIONS>(PERMISSIONS);
   const [isSavingPermissions, setIsSavingPermissions] = useState(false);
+  const [rolePermissions, setRolePermissions] = useState<Record<number, RolePermission[]>>({});
 
   // Update tempAppName when appName changes
   useEffect(() => {
@@ -117,6 +118,26 @@ export default function Settings() {
     queryKey: ["/api/roles"],
     enabled: !!appUser && appUser.role === "Admin",
   });
+
+  // Load role permissions for Permission Management
+  useEffect(() => {
+    if (appUser?.role === "Admin" && roles.length > 0) {
+      const loadRolePermissions = async () => {
+        const permissions: Record<number, RolePermission[]> = {};
+        for (const role of roles) {
+          try {
+            const response = await apiRequest("GET", `/api/roles/${role.id}/permissions`);
+            const rolePerms = await response.json();
+            permissions[role.id] = rolePerms;
+          } catch (error) {
+            console.error(`Failed to load permissions for role ${role.name}:`, error);
+          }
+        }
+        setRolePermissions(permissions);
+      };
+      loadRolePermissions();
+    }
+  }, [roles, appUser]);
 
   // User mutations
   const createUserMutation = useMutation({
@@ -392,7 +413,7 @@ export default function Settings() {
     }
   };
 
-  // Permission management handlers
+  // Permission management handlers  
   const handlePermissionChange = (module: ModuleName, role: UserRole, field: keyof typeof PERMISSIONS.CRM.Admin, value: any) => {
     setModifiedPermissions(prev => ({
       ...prev,
@@ -404,6 +425,44 @@ export default function Settings() {
         }
       }
     }));
+  };
+
+  // Dynamic permission change handler for database-driven permissions
+  const handleDynamicPermissionChange = (roleId: number, module: string, field: string, value: any) => {
+    setRolePermissions(prev => {
+      const updated = { ...prev };
+      if (!updated[roleId]) {
+        updated[roleId] = [];
+      }
+      
+      const existingPermissionIndex = updated[roleId].findIndex(p => p.module === module);
+      if (existingPermissionIndex >= 0) {
+        updated[roleId][existingPermissionIndex] = {
+          ...updated[roleId][existingPermissionIndex],
+          [field]: value
+        };
+      } else {
+        // Create new permission entry
+        const newPermission = {
+          id: 0, // Will be set by backend
+          roleId,
+          module,
+          level: "VIEW_ONLY",
+          canView: true,
+          canCreate: false,
+          canEdit: false,
+          canDelete: false,
+          needsApproval: false,
+          restrictions: [],
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          [field]: value
+        } as RolePermission;
+        updated[roleId].push(newPermission);
+      }
+      
+      return updated;
+    });
   };
 
   const handleSavePermissions = async () => {
@@ -418,9 +477,26 @@ export default function Settings() {
 
     setIsSavingPermissions(true);
     try {
-      // In a real application, you would save this to the backend
-      // For now, we'll just show a success message
-      await new Promise(resolve => setTimeout(resolve, 1000)); // Simulate API call
+      // Save permissions for each role to the database
+      for (const [roleIdStr, permissions] of Object.entries(rolePermissions)) {
+        const roleId = parseInt(roleIdStr);
+        
+        // Convert permissions to the format expected by the API
+        const permissionsToSave = permissions.map(p => ({
+          module: p.module,
+          level: p.level,
+          canView: p.canView,
+          canCreate: p.canCreate,
+          canEdit: p.canEdit,
+          canDelete: p.canDelete,
+          needsApproval: p.needsApproval,
+          restrictions: p.restrictions,
+        }));
+
+        await apiRequest("PUT", `/api/roles/${roleId}/permissions`, {
+          permissions: permissionsToSave
+        });
+      }
       
       toast({
         title: "Permissions updated",
@@ -437,12 +513,30 @@ export default function Settings() {
     }
   };
 
-  const resetPermissions = () => {
-    setModifiedPermissions(PERMISSIONS);
-    toast({
-      title: "Permissions reset",
-      description: "All permissions have been reset to default values.",
-    });
+  const resetPermissions = async () => {
+    try {
+      // Reload permissions from database
+      if (roles.length > 0) {
+        const permissions: Record<number, RolePermission[]> = {};
+        for (const role of roles) {
+          const response = await apiRequest("GET", `/api/roles/${role.id}/permissions`);
+          const rolePerms = await response.json();
+          permissions[role.id] = rolePerms;
+        }
+        setRolePermissions(permissions);
+      }
+      setModifiedPermissions(PERMISSIONS);
+      toast({
+        title: "Permissions reset",
+        description: "All permissions have been reset to default values.",
+      });
+    } catch (error) {
+      toast({
+        variant: "destructive",
+        title: "Reset failed",
+        description: "Failed to reset permissions.",
+      });
+    }
   };
 
   const handleEditUser = (user: User) => {
@@ -1136,7 +1230,7 @@ export default function Settings() {
                             onChange={(e) => setNewRole({ ...newRole, name: e.target.value })}
                             placeholder="e.g., Manager, Marketing Executive"
                             required
-                            disabled={editingRole?.isSystemRole}
+                            disabled={editingRole?.isSystemRole ?? false}
                           />
                         </div>
                         
@@ -1148,15 +1242,15 @@ export default function Settings() {
                             onChange={(e) => setNewRole({ ...newRole, description: e.target.value })}
                             placeholder="Brief description of this role's responsibilities"
                             rows={3}
-                            disabled={editingRole?.isSystemRole}
+                            disabled={editingRole?.isSystemRole ?? false}
                           />
                         </div>
 
                         <div className="flex items-center space-x-2">
                           <Switch
-                            checked={newRole.isActive || false}
+                            checked={newRole.isActive ?? false}
                             onCheckedChange={(checked) => setNewRole({ ...newRole, isActive: checked })}
-                            disabled={editingRole?.isSystemRole}
+                            disabled={editingRole?.isSystemRole ?? false}
                           />
                           <Label>Active Role</Label>
                         </div>
@@ -1175,7 +1269,7 @@ export default function Settings() {
                           </Button>
                           <Button 
                             type="submit" 
-                            disabled={createRoleMutation.isPending || updateRoleMutation.isPending || editingRole?.isSystemRole}
+                            disabled={createRoleMutation.isPending || updateRoleMutation.isPending || (editingRole?.isSystemRole ?? false)}
                           >
                             {(createRoleMutation.isPending || updateRoleMutation.isPending) ? "Saving..." : editingRole ? "Update Role" : "Create Role"}
                           </Button>
@@ -1313,14 +1407,15 @@ export default function Settings() {
                       <TableHeader>
                         <TableRow>
                           <TableHead className="font-bold">Module</TableHead>
-                          <TableHead className="text-center font-bold">Admin</TableHead>
-                          <TableHead className="text-center font-bold">Sales</TableHead>
-                          <TableHead className="text-center font-bold">Inventory</TableHead>
-                          <TableHead className="text-center font-bold">Cashier</TableHead>
+                          {roles.filter(role => role.isActive).map(role => (
+                            <TableHead key={role.id} className="text-center font-bold">
+                              {role.name}
+                            </TableHead>
+                          ))}
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {(Object.keys(modifiedPermissions) as ModuleName[]).map((module) => (
+                        {["CRM", "INVENTORY", "POS", "PURCHASES", "ACCOUNTS", "REPORTS", "NOTIFICATIONS", "SETTINGS"].map((module) => (
                           <TableRow key={module}>
                             <TableCell className="font-medium">
                               <div className="flex items-center space-x-2">
@@ -1335,16 +1430,19 @@ export default function Settings() {
                                 <span>{module}</span>
                               </div>
                             </TableCell>
-                            {(["Admin", "Sales", "Inventory", "Cashier"] as UserRole[]).map((role) => (
-                              <TableCell key={role} className="text-center">
+                            {roles.filter(role => role.isActive).map((role) => {
+                              const rolePermission = rolePermissions[role.id]?.find(p => p.module === module);
+                              const isAdminRole = role.name === "Admin";
+                              return (
+                              <TableCell key={role.id} className="text-center">
                                 <div className="space-y-2">
                                   {/* Access Level Selector */}
                                   <Select
-                                    value={modifiedPermissions[module][role].level}
-                                    onValueChange={(value: AccessLevel) => 
-                                      handlePermissionChange(module, role, "level", value)
+                                    value={rolePermission?.level || "NO_ACCESS"}
+                                    onValueChange={(value) => 
+                                      handleDynamicPermissionChange(role.id, module, "level", value)
                                     }
-                                    disabled={role === "Admin"} // Admin always has full access
+                                    disabled={isAdminRole} // Admin always has full access
                                   >
                                     <SelectTrigger className="w-full text-xs">
                                       <SelectValue />
@@ -1359,48 +1457,48 @@ export default function Settings() {
                                   </Select>
 
                                   {/* Action Permissions */}
-                                  {modifiedPermissions[module][role].level !== "NO_ACCESS" && (
+                                  {(rolePermission?.level !== "NO_ACCESS" && rolePermission?.level) && (
                                     <div className="grid grid-cols-2 gap-1 text-xs">
                                       <div className="flex items-center space-x-1">
                                         <Switch
-                                          checked={modifiedPermissions[module][role].canView}
+                                          checked={rolePermission?.canView ?? false}
                                           onCheckedChange={(checked) => 
-                                            handlePermissionChange(module, role, "canView", checked)
+                                            handleDynamicPermissionChange(role.id, module, "canView", checked)
                                           }
-                                          disabled={role === "Admin"}
+                                          disabled={isAdminRole}
                                           className="scale-75"
                                         />
                                         <span>View</span>
                                       </div>
                                       <div className="flex items-center space-x-1">
                                         <Switch
-                                          checked={modifiedPermissions[module][role].canCreate}
+                                          checked={rolePermission?.canCreate ?? false}
                                           onCheckedChange={(checked) => 
-                                            handlePermissionChange(module, role, "canCreate", checked)
+                                            handleDynamicPermissionChange(role.id, module, "canCreate", checked)
                                           }
-                                          disabled={role === "Admin"}
+                                          disabled={isAdminRole}
                                           className="scale-75"
                                         />
                                         <span>Create</span>
                                       </div>
                                       <div className="flex items-center space-x-1">
                                         <Switch
-                                          checked={modifiedPermissions[module][role].canEdit}
+                                          checked={rolePermission?.canEdit ?? false}
                                           onCheckedChange={(checked) => 
-                                            handlePermissionChange(module, role, "canEdit", checked)
+                                            handleDynamicPermissionChange(role.id, module, "canEdit", checked)
                                           }
-                                          disabled={role === "Admin"}
+                                          disabled={isAdminRole}
                                           className="scale-75"
                                         />
                                         <span>Edit</span>
                                       </div>
                                       <div className="flex items-center space-x-1">
                                         <Switch
-                                          checked={modifiedPermissions[module][role].canDelete}
+                                          checked={rolePermission?.canDelete ?? false}
                                           onCheckedChange={(checked) => 
-                                            handlePermissionChange(module, role, "canDelete", checked)
+                                            handleDynamicPermissionChange(role.id, module, "canDelete", checked)
                                           }
-                                          disabled={role === "Admin"}
+                                          disabled={isAdminRole}
                                           className="scale-75"
                                         />
                                         <span>Delete</span>
@@ -1409,7 +1507,8 @@ export default function Settings() {
                                   )}
                                 </div>
                               </TableCell>
-                            ))}
+                              );
+                            })}
                           </TableRow>
                         ))}
                       </TableBody>
