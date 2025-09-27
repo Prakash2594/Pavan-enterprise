@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertUserSchema, insertLeadSchema, insertCategorySchema, insertSupplierSchema, insertProductSchema, insertOrderSchema, insertOrderItemSchema, insertLeadInteractionSchema } from "@shared/schema";
+import { insertUserSchema, insertLeadSchema, insertCategorySchema, insertSupplierSchema, insertProductSchema, insertOrderSchema, insertOrderItemSchema, insertLeadInteractionSchema, insertAppConfigSchema } from "@shared/schema";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Authentication routes
@@ -467,6 +467,54 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(stats);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch dashboard stats" });
+    }
+  });
+
+  // App Configuration routes
+  app.get("/api/config", async (req, res) => {
+    try {
+      const configs = await storage.getAllAppConfigs();
+      res.json(configs);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch app configuration" });
+    }
+  });
+
+  app.get("/api/config/:key", async (req, res) => {
+    try {
+      const { key } = req.params;
+      const config = await storage.getAppConfig(key);
+      
+      if (!config) {
+        return res.status(404).json({ message: "Configuration not found" });
+      }
+
+      res.json(config);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch configuration" });
+    }
+  });
+
+  app.put("/api/config/:key", async (req, res) => {
+    try {
+      const { key } = req.params;
+      const { value, updatedBy } = req.body;
+      
+      // Check if user exists and is Admin (basic validation - in real app you'd use middleware)
+      const user = await storage.getUser(updatedBy);
+      if (!user || user.role !== "Admin") {
+        return res.status(403).json({ message: "Only Admin users can update configuration" });
+      }
+
+      const updatedConfig = await storage.updateAppConfig(key, value, updatedBy);
+      
+      if (!updatedConfig) {
+        return res.status(404).json({ message: "Configuration not found" });
+      }
+
+      res.json(updatedConfig);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to update configuration" });
     }
   });
 

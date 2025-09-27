@@ -1,8 +1,9 @@
 import { 
-  users, leads, categories, suppliers, products, orders, orderItems, leadInteractions,
+  users, leads, categories, suppliers, products, orders, orderItems, leadInteractions, appConfig,
   type User, type InsertUser, type Lead, type InsertLead, type Category, type InsertCategory,
   type Supplier, type InsertSupplier, type Product, type InsertProduct, type Order, type InsertOrder,
-  type OrderItem, type InsertOrderItem, type LeadInteraction, type InsertLeadInteraction
+  type OrderItem, type InsertOrderItem, type LeadInteraction, type InsertLeadInteraction,
+  type AppConfig, type InsertAppConfig
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, gte, lte } from "drizzle-orm";
@@ -63,6 +64,12 @@ export interface IStorage {
   // Lead Interaction methods
   getLeadInteractions(leadId: number): Promise<LeadInteraction[]>;
   createLeadInteraction(interaction: InsertLeadInteraction): Promise<LeadInteraction>;
+
+  // App Configuration methods
+  getAppConfig(key: string): Promise<AppConfig | undefined>;
+  getAllAppConfigs(): Promise<AppConfig[]>;
+  setAppConfig(config: InsertAppConfig): Promise<AppConfig>;
+  updateAppConfig(key: string, value: string, updatedBy: number): Promise<AppConfig | undefined>;
 
   // Analytics methods
   getDashboardStats(): Promise<{
@@ -519,6 +526,21 @@ export class DatabaseStorage implements IStorage {
           phone: "+91 9876543210",
           address: "123 Tech Street, Mumbai",
         });
+
+        // Seed default app configuration
+        await this.setAppConfig({
+          key: "app_name",
+          value: "PAVAN",
+          description: "Application name displayed throughout the system",
+          updatedBy: 1, // Admin user
+        });
+
+        await this.setAppConfig({
+          key: "company_name",
+          value: "PAVAN Enterprise",
+          description: "Company name for reports and receipts",
+          updatedBy: 1,
+        });
       }
     } catch (error) {
       console.log('Database already seeded or error seeding:', error);
@@ -745,6 +767,49 @@ export class DatabaseStorage implements IStorage {
   async createLeadInteraction(interaction: InsertLeadInteraction): Promise<LeadInteraction> {
     const [newInteraction] = await db.insert(leadInteractions).values(interaction).returning();
     return newInteraction;
+  }
+
+  // App Configuration methods
+  async getAppConfig(key: string): Promise<AppConfig | undefined> {
+    const [config] = await db.select().from(appConfig).where(eq(appConfig.key, key));
+    return config || undefined;
+  }
+
+  async getAllAppConfigs(): Promise<AppConfig[]> {
+    return await db.select().from(appConfig);
+  }
+
+  async setAppConfig(config: InsertAppConfig): Promise<AppConfig> {
+    const existing = await this.getAppConfig(config.key);
+    if (existing) {
+      // Update existing configuration
+      const [updatedConfig] = await db.update(appConfig)
+        .set({ 
+          value: config.value,
+          description: config.description,
+          updatedBy: config.updatedBy,
+          updatedAt: new Date()
+        })
+        .where(eq(appConfig.key, config.key))
+        .returning();
+      return updatedConfig;
+    } else {
+      // Create new configuration
+      const [newConfig] = await db.insert(appConfig).values(config).returning();
+      return newConfig;
+    }
+  }
+
+  async updateAppConfig(key: string, value: string, updatedBy: number): Promise<AppConfig | undefined> {
+    const [updatedConfig] = await db.update(appConfig)
+      .set({ 
+        value,
+        updatedBy,
+        updatedAt: new Date()
+      })
+      .where(eq(appConfig.key, key))
+      .returning();
+    return updatedConfig || undefined;
   }
 
   // Analytics methods
