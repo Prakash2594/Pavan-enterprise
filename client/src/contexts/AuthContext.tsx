@@ -25,12 +25,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       setFirebaseUser(user);
       
-      // Don't clear appUser if we already have one (for backend-only users)
-      if (!user && !appUser) {
-        setLoading(false);
-        return;
-      }
-
       // If Firebase user exists, try to get app user data from backend
       if (user) {
         try {
@@ -55,13 +49,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           console.error("Error syncing user data:", error);
           setAppUser(null);
         }
+      } else {
+        // No Firebase user - only clear appUser if we don't have a backend-only user
+        if (!appUser) {
+          setAppUser(null);
+        }
       }
 
       setLoading(false);
     });
 
     return unsubscribe;
-  }, [appUser]);
+  }, []);
 
   const value = {
     firebaseUser,
