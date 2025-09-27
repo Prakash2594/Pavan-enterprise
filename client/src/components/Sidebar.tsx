@@ -50,15 +50,15 @@ export default function Sidebar() {
   return (
     <>
       {/* Desktop Sidebar */}
-      <aside className={`fixed left-0 top-0 h-full bg-white shadow-lg transition-all duration-300 z-40 ${sidebarCollapsed ? 'w-16' : 'w-64'}`}>
+      <aside className={`fixed left-0 top-0 h-full bg-white shadow-lg transition-all duration-500 ease-in-out z-40 hover:shadow-xl ${sidebarCollapsed ? 'w-16' : 'w-64'}`}>
         <div className="p-6">
           {/* Logo */}
-          <div className={`flex items-center mb-8 ${sidebarCollapsed ? 'justify-center' : 'space-x-3'}`}>
-            <div className="w-10 h-10 bg-gradient-to-br from-primary to-accent rounded-xl flex items-center justify-center">
-              <span className="text-white font-inter font-bold text-lg">P</span>
+          <div className={`flex items-center mb-8 transition-all duration-300 ${sidebarCollapsed ? 'justify-center' : 'space-x-3'}`}>
+            <div className="w-10 h-10 bg-gradient-to-br from-primary to-accent rounded-xl flex items-center justify-center transition-all duration-300 hover:scale-110 hover:rotate-3 hover:shadow-lg">
+              <span className="text-white font-inter font-bold text-lg transition-transform duration-300">P</span>
             </div>
             {!sidebarCollapsed && (
-              <span className="font-inter font-bold text-xl text-neutral-dark">{appName}</span>
+              <span className="font-inter font-bold text-xl text-neutral-dark transition-all duration-300 animate-slideInRight">{appName}</span>
             )}
           </div>
 
@@ -71,12 +71,12 @@ export default function Sidebar() {
               
               return (
                 <Link key={item.href} href={item.href}>
-                  <div className={`flex items-center px-4 py-3 rounded-xl transition-colors cursor-pointer ${
+                  <div className={`group flex items-center px-4 py-3 rounded-xl transition-all duration-300 cursor-pointer hover:scale-[1.02] hover:-translate-y-0.5 ${
                     isActive 
-                      ? 'bg-primary text-white' 
-                      : 'text-neutral-dark hover:bg-neutral-light'
+                      ? 'bg-primary text-white shadow-lg' 
+                      : 'text-neutral-dark hover:bg-neutral-light hover:shadow-md'
                   } ${sidebarCollapsed ? 'justify-center' : 'space-x-3'}`}>
-                    <Icon className="w-5 h-5" />
+                    <Icon className="w-5 h-5 transition-transform duration-300 group-hover:scale-110" />
                     {!sidebarCollapsed && (
                       <div className="flex items-center justify-between flex-1">
                         <span className="font-medium">{item.label}</span>
