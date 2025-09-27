@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertUserSchema, insertLeadSchema, insertCategorySchema, insertSupplierSchema, insertProductSchema, insertOrderSchema, insertOrderItemSchema, insertLeadInteractionSchema, insertAppConfigSchema } from "@shared/schema";
+import { insertUserSchema, insertLeadSchema, insertCategorySchema, insertSupplierSchema, insertProductSchema, insertOrderSchema, insertOrderItemSchema, insertLeadInteractionSchema, insertAppConfigSchema, insertRoleSchema, insertRolePermissionSchema } from "@shared/schema";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Authentication routes
@@ -85,6 +85,100 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(userWithoutPassword);
     } catch (error) {
       res.status(400).json({ message: "Invalid user data" });
+    }
+  });
+
+  // Role management routes
+  app.get("/api/roles", async (req, res) => {
+    try {
+      const roles = await storage.getAllRoles();
+      res.json(roles);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch roles" });
+    }
+  });
+
+  app.get("/api/roles/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const role = await storage.getRole(id);
+      
+      if (!role) {
+        return res.status(404).json({ message: "Role not found" });
+      }
+
+      res.json(role);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch role" });
+    }
+  });
+
+  app.post("/api/roles", async (req, res) => {
+    try {
+      const roleData = insertRoleSchema.parse(req.body);
+      const role = await storage.createRole(roleData);
+      res.status(201).json(role);
+    } catch (error) {
+      res.status(400).json({ message: "Invalid role data" });
+    }
+  });
+
+  app.put("/api/roles/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const roleData = insertRoleSchema.partial().parse(req.body);
+      
+      const role = await storage.updateRole(id, roleData);
+      if (!role) {
+        return res.status(404).json({ message: "Role not found" });
+      }
+
+      res.json(role);
+    } catch (error) {
+      res.status(400).json({ message: "Invalid role data" });
+    }
+  });
+
+  app.delete("/api/roles/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const deleted = await storage.deleteRole(id);
+      
+      if (!deleted) {
+        return res.status(404).json({ message: "Role not found or cannot be deleted" });
+      }
+
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete role" });
+    }
+  });
+
+  // Role permissions routes
+  app.get("/api/roles/:id/permissions", async (req, res) => {
+    try {
+      const roleId = parseInt(req.params.id);
+      const permissions = await storage.getRolePermissions(roleId);
+      res.json(permissions);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch role permissions" });
+    }
+  });
+
+  app.put("/api/roles/:id/permissions", async (req, res) => {
+    try {
+      const roleId = parseInt(req.params.id);
+      const { permissions } = req.body;
+      
+      // Validate each permission
+      const validatedPermissions = permissions.map((p: any) => 
+        insertRolePermissionSchema.parse({ ...p, roleId })
+      );
+      
+      await storage.setRolePermissions(roleId, validatedPermissions);
+      res.json({ message: "Permissions updated successfully" });
+    } catch (error) {
+      res.status(400).json({ message: "Invalid permissions data" });
     }
   });
 
