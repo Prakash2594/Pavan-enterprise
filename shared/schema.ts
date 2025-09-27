@@ -109,6 +109,47 @@ export const leadInteractions = pgTable("lead_interactions", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// Stock Ledger for inventory movement tracking
+export const stockLedger = pgTable("stock_ledger", {
+  id: serial("id").primaryKey(),
+  productId: integer("product_id").references(() => products.id).notNull(),
+  refType: text("ref_type").notNull(), // OPENING, PURCHASE, SALE, ADJUSTMENT, RETURN
+  refId: integer("ref_id"), // Reference to order_id, purchase_id, etc.
+  quantity: integer("quantity").notNull(), // Positive for IN, negative for OUT
+  balanceAfter: integer("balance_after").notNull(),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+  createdBy: integer("created_by").references(() => users.id),
+});
+
+// Customer Ledger for receivables tracking
+export const customerLedger = pgTable("customer_ledger", {
+  id: serial("id").primaryKey(),
+  customerId: integer("customer_id").references(() => users.id).notNull(),
+  refType: text("ref_type").notNull(), // OPENING, SALE, PAYMENT, CREDIT_NOTE, ADJUSTMENT
+  refId: integer("ref_id"), // Reference to order_id, payment_id, etc.
+  debit: decimal("debit", { precision: 10, scale: 2 }).default("0"), // Amount owed by customer
+  credit: decimal("credit", { precision: 10, scale: 2 }).default("0"), // Amount paid by customer
+  balanceAfter: decimal("balance_after", { precision: 10, scale: 2 }).notNull(),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+  createdBy: integer("created_by").references(() => users.id),
+});
+
+// Supplier Ledger for payables tracking
+export const supplierLedger = pgTable("supplier_ledger", {
+  id: serial("id").primaryKey(),
+  supplierId: integer("supplier_id").references(() => suppliers.id).notNull(),
+  refType: text("ref_type").notNull(), // OPENING, PURCHASE, PAYMENT, DEBIT_NOTE, ADJUSTMENT
+  refId: integer("ref_id"), // Reference to purchase_id, payment_id, etc.
+  debit: decimal("debit", { precision: 10, scale: 2 }).default("0"), // Amount paid to supplier
+  credit: decimal("credit", { precision: 10, scale: 2 }).default("0"), // Amount owed to supplier
+  balanceAfter: decimal("balance_after", { precision: 10, scale: 2 }).notNull(),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+  createdBy: integer("created_by").references(() => users.id),
+});
+
 // App configuration table for centralized settings
 export const appConfig = pgTable("app_config", {
   id: serial("id").primaryKey(),
@@ -128,6 +169,9 @@ export const insertProductSchema = createInsertSchema(products).omit({ id: true,
 export const insertOrderSchema = createInsertSchema(orders).omit({ id: true, createdAt: true });
 export const insertOrderItemSchema = createInsertSchema(orderItems).omit({ id: true });
 export const insertLeadInteractionSchema = createInsertSchema(leadInteractions).omit({ id: true, createdAt: true });
+export const insertStockLedgerSchema = createInsertSchema(stockLedger).omit({ id: true, createdAt: true });
+export const insertCustomerLedgerSchema = createInsertSchema(customerLedger).omit({ id: true, createdAt: true });
+export const insertSupplierLedgerSchema = createInsertSchema(supplierLedger).omit({ id: true, createdAt: true });
 export const insertAppConfigSchema = createInsertSchema(appConfig).omit({ id: true, updatedAt: true });
 
 // Types
@@ -147,5 +191,11 @@ export type OrderItem = typeof orderItems.$inferSelect;
 export type InsertOrderItem = z.infer<typeof insertOrderItemSchema>;
 export type LeadInteraction = typeof leadInteractions.$inferSelect;
 export type InsertLeadInteraction = z.infer<typeof insertLeadInteractionSchema>;
+export type StockLedger = typeof stockLedger.$inferSelect;
+export type InsertStockLedger = z.infer<typeof insertStockLedgerSchema>;
+export type CustomerLedger = typeof customerLedger.$inferSelect;
+export type InsertCustomerLedger = z.infer<typeof insertCustomerLedgerSchema>;
+export type SupplierLedger = typeof supplierLedger.$inferSelect;
+export type InsertSupplierLedger = z.infer<typeof insertSupplierLedgerSchema>;
 export type AppConfig = typeof appConfig.$inferSelect;
 export type InsertAppConfig = z.infer<typeof insertAppConfigSchema>;
