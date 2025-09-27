@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertUserSchema, insertLeadSchema, insertCategorySchema, insertSupplierSchema, insertProductSchema, insertOrderSchema, insertOrderItemSchema, insertLeadInteractionSchema, insertAppConfigSchema, insertRoleSchema, insertRolePermissionSchema } from "@shared/schema";
+import { insertUserSchema, insertLeadSchema, insertCategorySchema, insertSupplierSchema, insertProductSchema, insertOrderSchema, insertOrderItemSchema, insertPurchaseOrderSchema, insertPurchaseOrderItemSchema, insertLeadInteractionSchema, insertAppConfigSchema, insertRoleSchema, insertRolePermissionSchema } from "@shared/schema";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Authentication routes
@@ -383,6 +383,41 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(204).send();
     } catch (error) {
       res.status(500).json({ message: "Failed to delete supplier" });
+    }
+  });
+
+  // Purchase Order routes
+  app.get("/api/purchase-orders", async (req, res) => {
+    try {
+      const purchaseOrders = await storage.getAllPurchaseOrders();
+      res.json(purchaseOrders);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch purchase orders" });
+    }
+  });
+
+  app.post("/api/purchase-orders", async (req, res) => {
+    try {
+      const { purchaseOrder, items } = req.body;
+      
+      // Create purchase order
+      const purchaseOrderData = insertPurchaseOrderSchema.parse(purchaseOrder);
+      const createdPurchaseOrder = await storage.createPurchaseOrder(purchaseOrderData);
+      
+      // Create purchase order items
+      const purchaseOrderItems = [];
+      for (const item of items) {
+        const purchaseOrderItemData = insertPurchaseOrderItemSchema.parse({
+          ...item,
+          purchaseOrderId: createdPurchaseOrder.id
+        });
+        const createdItem = await storage.createPurchaseOrderItem(purchaseOrderItemData);
+        purchaseOrderItems.push(createdItem);
+      }
+      
+      res.status(201).json({ purchaseOrder: createdPurchaseOrder, items: purchaseOrderItems });
+    } catch (error) {
+      res.status(400).json({ message: "Invalid purchase order data" });
     }
   });
 

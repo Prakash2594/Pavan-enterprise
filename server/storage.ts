@@ -1,13 +1,14 @@
 import { 
-  users, leads, categories, suppliers, products, orders, orderItems, leadInteractions, appConfig,
+  users, leads, categories, suppliers, products, orders, orderItems, purchaseOrders, purchaseOrderItems, leadInteractions, appConfig,
   roles, rolePermissions,
   type User, type InsertUser, type Lead, type InsertLead, type Category, type InsertCategory,
   type Supplier, type InsertSupplier, type Product, type InsertProduct, type Order, type InsertOrder,
-  type OrderItem, type InsertOrderItem, type LeadInteraction, type InsertLeadInteraction,
+  type OrderItem, type InsertOrderItem, type PurchaseOrder, type InsertPurchaseOrder, type PurchaseOrderItem, type InsertPurchaseOrderItem,
+  type LeadInteraction, type InsertLeadInteraction,
   type AppConfig, type InsertAppConfig, type Role, type InsertRole, type RolePermission, type InsertRolePermission
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, and, gte, lte } from "drizzle-orm";
+import { eq, and, gte, lte, desc } from "drizzle-orm";
 
 export interface IStorage {
   // Role methods
@@ -55,6 +56,15 @@ export interface IStorage {
   createSupplier(supplier: InsertSupplier): Promise<Supplier>;
   updateSupplier(id: number, supplier: Partial<InsertSupplier>): Promise<Supplier | undefined>;
   deleteSupplier(id: number): Promise<boolean>;
+
+  // Purchase Order methods
+  getPurchaseOrder(id: number): Promise<PurchaseOrder | undefined>;
+  getAllPurchaseOrders(): Promise<PurchaseOrder[]>;
+  createPurchaseOrder(purchaseOrder: InsertPurchaseOrder): Promise<PurchaseOrder>;
+  updatePurchaseOrder(id: number, purchaseOrder: Partial<InsertPurchaseOrder>): Promise<PurchaseOrder | undefined>;
+  deletePurchaseOrder(id: number): Promise<boolean>;
+  getPurchaseOrderItems(purchaseOrderId: number): Promise<PurchaseOrderItem[]>;
+  createPurchaseOrderItem(item: InsertPurchaseOrderItem): Promise<PurchaseOrderItem>;
 
   // Product methods
   getProduct(id: number): Promise<Product | undefined>;
@@ -890,6 +900,43 @@ export class DatabaseStorage implements IStorage {
   async deleteSupplier(id: number): Promise<boolean> {
     const result = await db.delete(suppliers).where(eq(suppliers.id, id));
     return result.rowCount > 0;
+  }
+
+  // Purchase Order methods
+  async getPurchaseOrder(id: number): Promise<PurchaseOrder | undefined> {
+    const [purchaseOrder] = await db.select().from(purchaseOrders).where(eq(purchaseOrders.id, id));
+    return purchaseOrder || undefined;
+  }
+
+  async getAllPurchaseOrders(): Promise<PurchaseOrder[]> {
+    return await db.select().from(purchaseOrders).orderBy(desc(purchaseOrders.createdAt));
+  }
+
+  async createPurchaseOrder(purchaseOrder: InsertPurchaseOrder): Promise<PurchaseOrder> {
+    const [newPurchaseOrder] = await db.insert(purchaseOrders).values(purchaseOrder).returning();
+    return newPurchaseOrder;
+  }
+
+  async updatePurchaseOrder(id: number, purchaseOrder: Partial<InsertPurchaseOrder>): Promise<PurchaseOrder | undefined> {
+    const [updatedPurchaseOrder] = await db.update(purchaseOrders)
+      .set(purchaseOrder)
+      .where(eq(purchaseOrders.id, id))
+      .returning();
+    return updatedPurchaseOrder || undefined;
+  }
+
+  async deletePurchaseOrder(id: number): Promise<boolean> {
+    const result = await db.delete(purchaseOrders).where(eq(purchaseOrders.id, id));
+    return result.rowCount > 0;
+  }
+
+  async getPurchaseOrderItems(purchaseOrderId: number): Promise<PurchaseOrderItem[]> {
+    return await db.select().from(purchaseOrderItems).where(eq(purchaseOrderItems.purchaseOrderId, purchaseOrderId));
+  }
+
+  async createPurchaseOrderItem(item: InsertPurchaseOrderItem): Promise<PurchaseOrderItem> {
+    const [newItem] = await db.insert(purchaseOrderItems).values(item).returning();
+    return newItem;
   }
 
   // Product methods
