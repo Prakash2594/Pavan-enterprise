@@ -12,7 +12,8 @@ export default function ProtectedRoute({ children, requiredRoles }: ProtectedRou
   const [, setLocation] = useLocation();
 
   useEffect(() => {
-    if (!loading && !firebaseUser) {
+    // Allow backend-only users (appUser without firebaseUser) 
+    if (!loading && !firebaseUser && !appUser) {
       setLocation("/auth/login");
       return;
     }
@@ -43,7 +44,8 @@ export default function ProtectedRoute({ children, requiredRoles }: ProtectedRou
     );
   }
 
-  if (!firebaseUser || !appUser) {
+  // Allow access if we have appUser (even without firebaseUser for backend-only users)
+  if (!appUser) {
     return null;
   }
 

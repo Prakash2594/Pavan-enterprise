@@ -39,11 +39,15 @@ export default function Sidebar() {
   const { canAccessModule, getModuleAccessLabel } = usePermissions();
   const { appName } = useAppConfig();
 
-  // Auto-collapse sidebar after login for better UX
+  // Auto-collapse sidebar after login for better UX (with delay for smoother transition)
   useEffect(() => {
     if (justLoggedIn) {
-      setSidebarCollapsed(true);
-      setJustLoggedIn(false);
+      const timer = setTimeout(() => {
+        setSidebarCollapsed(true);
+        setJustLoggedIn(false);
+      }, 2000); // Wait 2 seconds before auto-collapsing
+      
+      return () => clearTimeout(timer);
     }
   }, [justLoggedIn, setSidebarCollapsed, setJustLoggedIn]);
 
@@ -58,8 +62,18 @@ export default function Sidebar() {
       {/* Desktop Sidebar */}
       <aside 
         className={`fixed left-0 top-0 h-full bg-white shadow-lg transition-all duration-500 ease-in-out z-40 hover:shadow-xl ${sidebarCollapsed ? 'w-16' : 'w-64'}`}
-        onMouseEnter={() => setSidebarCollapsed(false)}
-        onMouseLeave={() => setSidebarCollapsed(true)}
+        onMouseEnter={() => {
+          // Only expand on hover if not just logged in
+          if (!justLoggedIn) {
+            setSidebarCollapsed(false);
+          }
+        }}
+        onMouseLeave={() => {
+          // Only collapse on mouse leave if not just logged in  
+          if (!justLoggedIn) {
+            setTimeout(() => setSidebarCollapsed(true), 500); // Add delay before collapsing
+          }
+        }}
       >
         <div className="p-6">
           {/* Logo */}
