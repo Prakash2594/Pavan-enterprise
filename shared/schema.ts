@@ -2,6 +2,34 @@ import { pgTable, text, serial, integer, boolean, timestamp, decimal, varchar } 
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
+// Roles table for dynamic role management
+export const roles = pgTable("roles", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull().unique(), // Admin, Sales, Inventory, Cashier, Manager, Marketing Executive, etc.
+  displayName: text("display_name").notNull(), // User-friendly name like "Marketing Executive"
+  description: text("description"),
+  isSystemRole: boolean("is_system_role").default(false), // Cannot be deleted if true
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  createdBy: integer("created_by"), // Will be populated after users table is created
+});
+
+// Role Permissions table for dynamic permission management
+export const rolePermissions = pgTable("role_permissions", {
+  id: serial("id").primaryKey(),
+  roleId: integer("role_id").references(() => roles.id).notNull(),
+  module: text("module").notNull(), // CRM, INVENTORY, POS, PURCHASES, ACCOUNTS, REPORTS, NOTIFICATIONS, SETTINGS
+  level: text("level").notNull(), // FULL_ACCESS, VIEW_ONLY, OWN_DATA_ONLY, APPROVAL_REQUIRED, NO_ACCESS
+  canCreate: boolean("can_create").default(false),
+  canEdit: boolean("can_edit").default(false),
+  canDelete: boolean("can_delete").default(false),
+  canView: boolean("can_view").default(false),
+  needsApproval: boolean("needs_approval").default(false),
+  restrictions: text("restrictions").array(), // Array of restriction strings
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
 // Users table with role-based access
 export const users = pgTable("users", {
   id: serial("id").primaryKey(),
@@ -9,7 +37,8 @@ export const users = pgTable("users", {
   password: text("password").notNull(),
   name: text("name").notNull(),
   phone: text("phone"),
-  role: text("role").notNull(), // Admin, Sales, Inventory, Cashier
+  roleId: integer("role_id").references(() => roles.id), // Reference to roles table
+  role: text("role"), // Keep for backward compatibility during migration
   isActive: boolean("is_active").default(true),
   createdAt: timestamp("created_at").defaultNow(),
 });
@@ -161,6 +190,8 @@ export const appConfig = pgTable("app_config", {
 });
 
 // Insert schemas
+export const insertRoleSchema = createInsertSchema(roles).omit({ id: true, createdAt: true });
+export const insertRolePermissionSchema = createInsertSchema(rolePermissions).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertUserSchema = createInsertSchema(users).omit({ id: true, createdAt: true });
 export const insertLeadSchema = createInsertSchema(leads).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertCategorySchema = createInsertSchema(categories).omit({ id: true, createdAt: true });
@@ -175,6 +206,10 @@ export const insertSupplierLedgerSchema = createInsertSchema(supplierLedger).omi
 export const insertAppConfigSchema = createInsertSchema(appConfig).omit({ id: true, updatedAt: true });
 
 // Types
+export type Role = typeof roles.$inferSelect;
+export type InsertRole = z.infer<typeof insertRoleSchema>;
+export type RolePermission = typeof rolePermissions.$inferSelect;
+export type InsertRolePermission = z.infer<typeof insertRolePermissionSchema>;
 export type User = typeof users.$inferSelect;
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type Lead = typeof leads.$inferSelect;

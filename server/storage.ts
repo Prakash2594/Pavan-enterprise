@@ -1,14 +1,31 @@
 import { 
   users, leads, categories, suppliers, products, orders, orderItems, leadInteractions, appConfig,
+  roles, rolePermissions,
   type User, type InsertUser, type Lead, type InsertLead, type Category, type InsertCategory,
   type Supplier, type InsertSupplier, type Product, type InsertProduct, type Order, type InsertOrder,
   type OrderItem, type InsertOrderItem, type LeadInteraction, type InsertLeadInteraction,
-  type AppConfig, type InsertAppConfig
+  type AppConfig, type InsertAppConfig, type Role, type InsertRole, type RolePermission, type InsertRolePermission
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, gte, lte } from "drizzle-orm";
 
 export interface IStorage {
+  // Role methods
+  getRole(id: number): Promise<Role | undefined>;
+  getRoleByName(name: string): Promise<Role | undefined>;
+  getAllRoles(): Promise<Role[]>;
+  createRole(role: InsertRole): Promise<Role>;
+  updateRole(id: number, role: Partial<InsertRole>): Promise<Role | undefined>;
+  deleteRole(id: number): Promise<boolean>;
+
+  // Role Permission methods
+  getRolePermissions(roleId: number): Promise<RolePermission[]>;
+  getRolePermissionByModule(roleId: number, module: string): Promise<RolePermission | undefined>;
+  createRolePermission(permission: InsertRolePermission): Promise<RolePermission>;
+  updateRolePermission(id: number, permission: Partial<InsertRolePermission>): Promise<RolePermission | undefined>;
+  deleteRolePermission(id: number): Promise<boolean>;
+  setRolePermissions(roleId: number, permissions: InsertRolePermission[]): Promise<void>;
+
   // User methods
   getUser(id: number): Promise<User | undefined>;
   getUserByEmail(email: string): Promise<User | undefined>;
@@ -91,6 +108,8 @@ export class MemStorage implements IStorage {
   private orders: Map<number, Order> = new Map();
   private orderItems: Map<number, OrderItem> = new Map();
   private leadInteractions: Map<number, LeadInteraction> = new Map();
+  private roles: Map<number, Role> = new Map();
+  private rolePermissions: Map<number, RolePermission> = new Map();
   
   private currentUserId: number = 1;
   private currentLeadId: number = 1;
@@ -113,6 +132,7 @@ export class MemStorage implements IStorage {
       password: "admin123", // In real app, this would be hashed
       name: "System Administrator",
       phone: "+91 9876543210",
+      roleId: null,
       role: "Admin",
       isActive: true,
       createdAt: new Date(),
@@ -491,16 +511,61 @@ export class DatabaseStorage implements IStorage {
 
   private async seedInitialData() {
     try {
-      // Check if admin user already exists
-      const existingAdmin = await this.getUserByEmail("admin@pavan.com");
+      // First, seed roles if they don't exist
+      const existingAdmin = await this.getRoleByName("Admin");
       if (!existingAdmin) {
+        // Create default roles
+        const adminRole = await this.createRole({
+          name: "Admin",
+          displayName: "Administrator",
+          description: "Full system access",
+          isSystemRole: true,
+          isActive: true,
+        });
+
+        const salesRole = await this.createRole({
+          name: "Sales",
+          displayName: "Sales Representative",
+          description: "Sales and customer management",
+          isSystemRole: true,
+          isActive: true,
+        });
+
+        const inventoryRole = await this.createRole({
+          name: "Inventory", 
+          displayName: "Inventory Manager",
+          description: "Inventory and stock management",
+          isSystemRole: true,
+          isActive: true,
+        });
+
+        const cashierRole = await this.createRole({
+          name: "Cashier",
+          displayName: "Store Cashier", 
+          description: "Point of sale operations",
+          isSystemRole: true,
+          isActive: true,
+        });
+
+        // Seed default permissions for each role
+        await this.seedDefaultPermissions(adminRole.id, salesRole.id, inventoryRole.id, cashierRole.id);
+      }
+
+      // Check if admin user already exists
+      const existingAdminUser = await this.getUserByEmail("admin@pavan.com");
+      if (!existingAdminUser) {
+        const adminRole = await this.getRoleByName("Admin");
+        const salesRole = await this.getRoleByName("Sales");
+        const inventoryRole = await this.getRoleByName("Inventory");
+        const cashierRole = await this.getRoleByName("Cashier");
         // Create sample users for each role
         await this.createUser({
           email: "admin@pavan.com",
           password: "admin123", // In real app, this would be hashed
           name: "System Administrator",
           phone: "+91 9876543210",
-          role: "Admin",
+          roleId: adminRole?.id,
+          role: "Admin", // Keep for backward compatibility
           isActive: true,
         });
 
@@ -509,7 +574,8 @@ export class DatabaseStorage implements IStorage {
           password: "sales123",
           name: "Sales Manager",
           phone: "+91 9876543211",
-          role: "Sales",
+          roleId: salesRole?.id,
+          role: "Sales", // Keep for backward compatibility
           isActive: true,
         });
 
@@ -518,7 +584,8 @@ export class DatabaseStorage implements IStorage {
           password: "inventory123",
           name: "Inventory Manager",
           phone: "+91 9876543212",
-          role: "Inventory",
+          roleId: inventoryRole?.id,
+          role: "Inventory", // Keep for backward compatibility
           isActive: true,
         });
 
@@ -527,7 +594,8 @@ export class DatabaseStorage implements IStorage {
           password: "cashier123",
           name: "Store Cashier",
           phone: "+91 9876543213",
-          role: "Cashier",
+          roleId: cashierRole?.id,
+          role: "Cashier", // Keep for backward compatibility
           isActive: true,
         });
 
@@ -568,6 +636,139 @@ export class DatabaseStorage implements IStorage {
       }
     } catch (error) {
       console.log('Database already seeded or error seeding:', error);
+    }
+  }
+
+  private async seedDefaultPermissions(adminRoleId: number, salesRoleId: number, inventoryRoleId: number, cashierRoleId: number) {
+    const modules = ["CRM", "INVENTORY", "POS", "PURCHASES", "ACCOUNTS", "REPORTS", "NOTIFICATIONS", "SETTINGS"];
+    
+    // Define permissions based on the original PERMISSIONS constant
+    const rolePermissions = {
+      [adminRoleId]: modules.map(module => ({
+        roleId: adminRoleId,
+        module,
+        level: "FULL_ACCESS",
+        canCreate: true,
+        canEdit: true,
+        canDelete: true,
+        canView: true,
+        needsApproval: false,
+        restrictions: [],
+      })),
+      [salesRoleId]: [
+        { roleId: salesRoleId, module: "CRM", level: "OWN_DATA_ONLY", canCreate: true, canEdit: true, canDelete: false, canView: true, needsApproval: false, restrictions: ["own_leads_only"] },
+        { roleId: salesRoleId, module: "INVENTORY", level: "VIEW_ONLY", canCreate: false, canEdit: false, canDelete: false, canView: true, needsApproval: false, restrictions: ["stock_availability_only"] },
+        { roleId: salesRoleId, module: "POS", level: "APPROVAL_REQUIRED", canCreate: true, canEdit: true, canDelete: false, canView: true, needsApproval: true, restrictions: ["quotes_orders_only", "high_discounts_need_approval"] },
+        { roleId: salesRoleId, module: "PURCHASES", level: "VIEW_ONLY", canCreate: false, canEdit: false, canDelete: false, canView: true, needsApproval: false, restrictions: ["supplier_info_only"] },
+        { roleId: salesRoleId, module: "ACCOUNTS", level: "OWN_DATA_ONLY", canCreate: true, canEdit: true, canDelete: false, canView: true, needsApproval: false, restrictions: ["customer_ledger_only"] },
+        { roleId: salesRoleId, module: "REPORTS", level: "OWN_DATA_ONLY", canCreate: false, canEdit: false, canDelete: false, canView: true, needsApproval: false, restrictions: ["own_sales_pipeline_only"] },
+        { roleId: salesRoleId, module: "NOTIFICATIONS", level: "OWN_DATA_ONLY", canCreate: false, canEdit: false, canDelete: false, canView: true, needsApproval: false, restrictions: ["sales_alerts_only"] },
+        { roleId: salesRoleId, module: "SETTINGS", level: "NO_ACCESS", canCreate: false, canEdit: false, canDelete: false, canView: false, needsApproval: false, restrictions: [] },
+      ],
+      [inventoryRoleId]: [
+        { roleId: inventoryRoleId, module: "CRM", level: "VIEW_ONLY", canCreate: false, canEdit: false, canDelete: false, canView: true, needsApproval: false, restrictions: ["delivery_info_only"] },
+        { roleId: inventoryRoleId, module: "INVENTORY", level: "APPROVAL_REQUIRED", canCreate: true, canEdit: true, canDelete: true, canView: true, needsApproval: true, restrictions: ["price_changes_need_approval"] },
+        { roleId: inventoryRoleId, module: "POS", level: "VIEW_ONLY", canCreate: false, canEdit: false, canDelete: false, canView: true, needsApproval: false, restrictions: ["price_stock_only"] },
+        { roleId: inventoryRoleId, module: "PURCHASES", level: "APPROVAL_REQUIRED", canCreate: true, canEdit: true, canDelete: false, canView: true, needsApproval: true, restrictions: ["purchase_orders_need_approval"] },
+        { roleId: inventoryRoleId, module: "ACCOUNTS", level: "VIEW_ONLY", canCreate: false, canEdit: false, canDelete: false, canView: true, needsApproval: false, restrictions: ["expense_tracking_only"] },
+        { roleId: inventoryRoleId, module: "REPORTS", level: "VIEW_ONLY", canCreate: false, canEdit: false, canDelete: false, canView: true, needsApproval: false, restrictions: ["stock_reports_only"] },
+        { roleId: inventoryRoleId, module: "NOTIFICATIONS", level: "OWN_DATA_ONLY", canCreate: false, canEdit: false, canDelete: false, canView: true, needsApproval: false, restrictions: ["stock_alerts_only"] },
+        { roleId: inventoryRoleId, module: "SETTINGS", level: "NO_ACCESS", canCreate: false, canEdit: false, canDelete: false, canView: false, needsApproval: false, restrictions: [] },
+      ],
+      [cashierRoleId]: [
+        { roleId: cashierRoleId, module: "CRM", level: "NO_ACCESS", canCreate: false, canEdit: false, canDelete: false, canView: false, needsApproval: false, restrictions: [] },
+        { roleId: cashierRoleId, module: "INVENTORY", level: "VIEW_ONLY", canCreate: false, canEdit: false, canDelete: false, canView: true, needsApproval: false, restrictions: ["counter_queries_only"] },
+        { roleId: cashierRoleId, module: "POS", level: "FULL_ACCESS", canCreate: true, canEdit: true, canDelete: true, canView: true, needsApproval: false, restrictions: ["billing_returns_payments"] },
+        { roleId: cashierRoleId, module: "PURCHASES", level: "NO_ACCESS", canCreate: false, canEdit: false, canDelete: false, canView: false, needsApproval: false, restrictions: [] },
+        { roleId: cashierRoleId, module: "ACCOUNTS", level: "VIEW_ONLY", canCreate: false, canEdit: false, canDelete: false, canView: true, needsApproval: false, restrictions: ["payment_collection_only"] },
+        { roleId: cashierRoleId, module: "REPORTS", level: "VIEW_ONLY", canCreate: false, canEdit: false, canDelete: false, canView: true, needsApproval: false, restrictions: ["shift_collection_only"] },
+        { roleId: cashierRoleId, module: "NOTIFICATIONS", level: "OWN_DATA_ONLY", canCreate: false, canEdit: false, canDelete: false, canView: true, needsApproval: false, restrictions: ["pos_alerts_only"] },
+        { roleId: cashierRoleId, module: "SETTINGS", level: "NO_ACCESS", canCreate: false, canEdit: false, canDelete: false, canView: false, needsApproval: false, restrictions: [] },
+      ],
+    };
+
+    // Insert permissions for each role
+    for (const [roleId, permissions] of Object.entries(rolePermissions)) {
+      for (const permission of permissions) {
+        await this.createRolePermission(permission as InsertRolePermission);
+      }
+    }
+  }
+
+  // Role methods
+  async getRole(id: number): Promise<Role | undefined> {
+    const [role] = await db.select().from(roles).where(eq(roles.id, id));
+    return role || undefined;
+  }
+
+  async getRoleByName(name: string): Promise<Role | undefined> {
+    const [role] = await db.select().from(roles).where(eq(roles.name, name));
+    return role || undefined;
+  }
+
+  async getAllRoles(): Promise<Role[]> {
+    return await db.select().from(roles).where(eq(roles.isActive, true));
+  }
+
+  async createRole(role: InsertRole): Promise<Role> {
+    const [newRole] = await db.insert(roles).values(role).returning();
+    return newRole;
+  }
+
+  async updateRole(id: number, role: Partial<InsertRole>): Promise<Role | undefined> {
+    const [updatedRole] = await db.update(roles)
+      .set(role)
+      .where(eq(roles.id, id))
+      .returning();
+    return updatedRole || undefined;
+  }
+
+  async deleteRole(id: number): Promise<boolean> {
+    // Don't allow deletion of system roles
+    const role = await this.getRole(id);
+    if (role?.isSystemRole) {
+      return false;
+    }
+    const result = await db.delete(roles).where(eq(roles.id, id));
+    return (result.rowCount || 0) > 0;
+  }
+
+  // Role Permission methods
+  async getRolePermissions(roleId: number): Promise<RolePermission[]> {
+    return await db.select().from(rolePermissions).where(eq(rolePermissions.roleId, roleId));
+  }
+
+  async getRolePermissionByModule(roleId: number, module: string): Promise<RolePermission | undefined> {
+    const [permission] = await db.select().from(rolePermissions)
+      .where(and(eq(rolePermissions.roleId, roleId), eq(rolePermissions.module, module)));
+    return permission || undefined;
+  }
+
+  async createRolePermission(permission: InsertRolePermission): Promise<RolePermission> {
+    const [newPermission] = await db.insert(rolePermissions).values(permission).returning();
+    return newPermission;
+  }
+
+  async updateRolePermission(id: number, permission: Partial<InsertRolePermission>): Promise<RolePermission | undefined> {
+    const [updatedPermission] = await db.update(rolePermissions)
+      .set(permission)
+      .where(eq(rolePermissions.id, id))
+      .returning();
+    return updatedPermission || undefined;
+  }
+
+  async deleteRolePermission(id: number): Promise<boolean> {
+    const result = await db.delete(rolePermissions).where(eq(rolePermissions.id, id));
+    return (result.rowCount || 0) > 0;
+  }
+
+  async setRolePermissions(roleId: number, permissions: InsertRolePermission[]): Promise<void> {
+    // Delete existing permissions for this role
+    await db.delete(rolePermissions).where(eq(rolePermissions.roleId, roleId));
+    
+    // Insert new permissions
+    if (permissions.length > 0) {
+      await db.insert(rolePermissions).values(permissions);
     }
   }
 
