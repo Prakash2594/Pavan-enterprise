@@ -428,10 +428,24 @@ export default function Settings() {
       return;
     }
 
+    if (!newRole.displayName) {
+      toast({
+        variant: "destructive",
+        title: "Validation Error",
+        description: "Display name is required.",
+      });
+      return;
+    }
+
     if (editingRole) {
       updateRoleMutation.mutate({ id: editingRole.id, data: newRole as InsertRole });
     } else {
-      createRoleMutation.mutate(newRole as InsertRole);
+      // Add createdBy field for new roles
+      const roleData = {
+        ...newRole,
+        createdBy: appUser?.id
+      } as InsertRole;
+      createRoleMutation.mutate(roleData);
     }
   };
 
@@ -1252,6 +1266,18 @@ export default function Settings() {
                             value={newRole.name || ""}
                             onChange={(e) => setNewRole({ ...newRole, name: e.target.value })}
                             placeholder="e.g., Manager, Marketing Executive"
+                            required
+                            disabled={editingRole?.isSystemRole ?? false}
+                          />
+                        </div>
+
+                        <div className="space-y-2">
+                          <Label htmlFor="roleDisplayName">Display Name *</Label>
+                          <Input
+                            id="roleDisplayName"
+                            value={newRole.displayName || ""}
+                            onChange={(e) => setNewRole({ ...newRole, displayName: e.target.value })}
+                            placeholder="e.g., Marketing Executive"
                             required
                             disabled={editingRole?.isSystemRole ?? false}
                           />
