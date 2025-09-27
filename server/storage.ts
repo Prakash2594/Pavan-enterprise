@@ -404,6 +404,30 @@ export class MemStorage implements IStorage {
     return newInteraction;
   }
 
+  // App Configuration methods (MemStorage implementation - not used but required for interface)
+  async getAppConfig(key: string): Promise<AppConfig | undefined> {
+    return undefined;
+  }
+
+  async getAllAppConfigs(): Promise<AppConfig[]> {
+    return [];
+  }
+
+  async setAppConfig(config: InsertAppConfig): Promise<AppConfig> {
+    return {
+      id: 1,
+      key: config.key,
+      value: config.value,
+      description: config.description || null,
+      updatedAt: new Date(),
+      updatedBy: config.updatedBy || null,
+    };
+  }
+
+  async updateAppConfig(key: string, value: string, updatedBy: number): Promise<AppConfig | undefined> {
+    return undefined;
+  }
+
   // Analytics methods
   async getDashboardStats(): Promise<{
     totalSales: number;
