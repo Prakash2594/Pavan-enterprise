@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
+import { useAppConfig } from "@/contexts/AppConfigContext";
 import { apiRequest } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,6 +23,7 @@ export default function Settings() {
   const { appUser } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const { appName, updateAppName, isLoading: configLoading } = useAppConfig();
   
   const [activeTab, setActiveTab] = useState("users");
   const [isAddUserOpen, setIsAddUserOpen] = useState(false);
@@ -37,6 +39,52 @@ export default function Settings() {
   });
   const [newCategory, setNewCategory] = useState<Partial<InsertCategory>>({});
   const [newSupplier, setNewSupplier] = useState<Partial<InsertSupplier>>({});
+  const [tempAppName, setTempAppName] = useState<string>(appName);
+  const [isSavingAppName, setIsSavingAppName] = useState(false);
+
+  // Update tempAppName when appName changes
+  useState(() => {
+    setTempAppName(appName);
+  }, [appName]);
+
+  // Handle app name save
+  const handleSaveAppName = async () => {
+    if (!appUser || appUser.role !== "Admin") {
+      toast({
+        variant: "destructive",
+        title: "Access denied",
+        description: "Only Admin users can update app configuration.",
+      });
+      return;
+    }
+
+    if (tempAppName.trim() === "") {
+      toast({
+        variant: "destructive",
+        title: "Invalid name",
+        description: "App name cannot be empty.",
+      });
+      return;
+    }
+
+    setIsSavingAppName(true);
+    try {
+      await updateAppName(tempAppName.trim(), appUser.id);
+      toast({
+        title: "Settings updated",
+        description: "App name has been updated successfully.",
+      });
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Update failed",
+        description: error.message || "Failed to update app name.",
+      });
+      setTempAppName(appName); // Revert on error
+    } finally {
+      setIsSavingAppName(false);
+    }
+  };
 
   // Fetch data
   const { data: users = [], isLoading: usersLoading } = useQuery<User[]>({
@@ -821,12 +869,25 @@ export default function Settings() {
             <CardContent className="space-y-6">
               <div className="space-y-4">
                 <div>
-                  <Label htmlFor="companyName">Company Name</Label>
-                  <Input
-                    id="companyName"
-                    placeholder="Your company name"
-                    defaultValue="PAVAN"
-                  />
+                  <Label htmlFor="appName">Application Name</Label>
+                  <div className="flex space-x-2">
+                    <Input
+                      id="appName"
+                      placeholder="Application name"
+                      value={tempAppName}
+                      onChange={(e) => setTempAppName(e.target.value)}
+                      disabled={appUser?.role !== "Admin" || configLoading}
+                    />
+                    <Button 
+                      onClick={handleSaveAppName}
+                      disabled={tempAppName === appName || isSavingAppName || configLoading || appUser?.role !== "Admin"}
+                    >
+                      {isSavingAppName ? "Saving..." : "Save"}
+                    </Button>
+                  </div>
+                  <p className="text-sm text-gray-500 mt-1">
+                    {appUser?.role !== "Admin" ? "Only Admin users can change the application name" : "This name appears throughout the application"}
+                  </p>
                 </div>
                 
                 <div>

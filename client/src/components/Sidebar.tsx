@@ -2,6 +2,7 @@ import { Link, useLocation } from "wouter";
 import { useAuth } from "@/contexts/AuthContext";
 import { useApp } from "@/contexts/AppContext";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useAppConfig } from "@/contexts/AppConfigContext";
 import { 
   LayoutDashboard, 
   Users, 
@@ -29,6 +30,7 @@ export default function Sidebar() {
   const { appUser } = useAuth();
   const { sidebarCollapsed, setSidebarCollapsed } = useApp();
   const { canAccessModule, getModuleAccessLabel } = usePermissions();
+  const { appName } = useAppConfig();
 
   if (!appUser) return null;
 
@@ -47,7 +49,7 @@ export default function Sidebar() {
               <span className="text-white font-inter font-bold text-lg">P</span>
             </div>
             {!sidebarCollapsed && (
-              <span className="font-inter font-bold text-xl text-neutral-dark">PAVAN</span>
+              <span className="font-inter font-bold text-xl text-neutral-dark">{appName}</span>
             )}
           </div>
 

@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import { useApp } from "@/contexts/AppContext";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useAppConfig } from "@/contexts/AppConfigContext";
 import { apiRequest } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -35,6 +36,7 @@ export default function POS() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const { canPerformModuleAction, hasRestriction, needsApproval, userRole, isAdmin } = usePermissions();
+  const { appName } = useAppConfig();
   
   const [searchTerm, setSearchTerm] = useState("");
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -611,7 +613,7 @@ export default function POS() {
                 <div className="w-16 h-16 bg-gradient-to-br from-primary to-accent rounded-xl flex items-center justify-center mx-auto mb-4">
                   <span className="text-white font-inter font-bold text-2xl">P</span>
                 </div>
-                <h2 className="text-xl font-bold">PAVAN</h2>
+                <h2 className="text-xl font-bold">{appName}</h2>
                 <p className="text-gray-600">Enterprise Business Management</p>
               </div>
 
