@@ -37,7 +37,7 @@ export default function Settings() {
   const [isAddRoleOpen, setIsAddRoleOpen] = useState(false);
   
   const [newUser, setNewUser] = useState<Partial<InsertUser>>({
-    role: "Sales",
+    role: "Sales", // Will be updated when roles load
     isActive: true,
   });
   const [newCategory, setNewCategory] = useState<Partial<InsertCategory>>({});
@@ -58,6 +58,21 @@ export default function Settings() {
   useEffect(() => {
     setTempAppName(appName);
   }, [appName]);
+
+  // Helper function to get default role
+  const getDefaultRole = () => {
+    if (roles.length > 0) {
+      // Try to find Sales role first (for backward compatibility)
+      const salesRole = roles.find(role => role.name === "Sales" && role.isActive);
+      if (salesRole) return salesRole.name;
+      
+      // Fall back to the first active role
+      const firstRole = roles.find(role => role.isActive);
+      if (firstRole) return firstRole.name;
+    }
+    // Final fallback
+    return "Sales";
+  };
 
   // Handle app name save
   const handleSaveAppName = async () => {
@@ -138,6 +153,13 @@ export default function Settings() {
       loadRolePermissions();
     }
   }, [roles, appUser]);
+
+  // Update default role when roles are loaded
+  useEffect(() => {
+    if (roles.length > 0 && newUser.role === "Sales") {
+      setNewUser(prev => ({ ...prev, role: getDefaultRole() }));
+    }
+  }, [roles]);
 
   // User mutations
   const createUserMutation = useMutation({
@@ -653,7 +675,7 @@ export default function Settings() {
                   setIsAddUserOpen(open);
                   if (!open) {
                     setEditingUser(null);
-                    setNewUser({ role: "Sales", isActive: true });
+                    setNewUser({ role: getDefaultRole(), isActive: true });
                   }
                 }}>
                   <DialogTrigger asChild>
@@ -708,10 +730,11 @@ export default function Settings() {
                               <SelectValue placeholder="Select role" />
                             </SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="Admin">Administrator</SelectItem>
-                              <SelectItem value="Sales">Sales Representative</SelectItem>
-                              <SelectItem value="Inventory">Inventory Manager</SelectItem>
-                              <SelectItem value="Cashier">Cashier</SelectItem>
+                              {roles.filter(role => role.isActive).map(role => (
+                                <SelectItem key={role.id} value={role.name}>
+                                  {role.name}
+                                </SelectItem>
+                              ))}
                             </SelectContent>
                           </Select>
                         </div>
