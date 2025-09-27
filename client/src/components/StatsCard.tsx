@@ -36,22 +36,22 @@ export default function StatsCard({
 
   return (
     <div 
-      className={`bg-white rounded-xl shadow-sm hover:shadow-md transition-shadow p-6 ${
-        clickable ? 'cursor-pointer hover:scale-[1.02] transition-transform' : ''
+      className={`group bg-white rounded-xl shadow-sm hover:shadow-lg transition-all duration-300 p-6 border border-transparent hover:border-primary/20 ${
+        clickable ? 'cursor-pointer hover:scale-[1.02] hover:-translate-y-1 active:scale-[0.98]' : 'hover:scale-[1.01] hover:-translate-y-0.5'
       }`}
       onClick={clickable ? onClick : undefined}
       data-testid={clickable ? `clickable-${title.toLowerCase().replace(/\s+/g, '-')}` : `stats-${title.toLowerCase().replace(/\s+/g, '-')}`}
     >
       <div className="flex items-center justify-between">
-        <div>
-          <p className="text-sm font-medium text-gray-500">{title}</p>
-          <p className="text-2xl font-bold text-neutral-dark mt-1">{value}</p>
-          <p className={`text-sm font-medium mt-1 ${getTrendColor()}`}>
+        <div className="flex-1">
+          <p className="text-sm font-medium text-gray-500 transition-colors duration-200 group-hover:text-gray-600">{title}</p>
+          <p className="text-2xl font-bold text-neutral-dark mt-1 transition-all duration-200 group-hover:text-primary">{value}</p>
+          <p className={`text-sm font-medium mt-1 transition-colors duration-200 ${getTrendColor()}`}>
             {subtitle}
           </p>
         </div>
-        <div className={`w-12 h-12 ${iconBgColor} rounded-xl flex items-center justify-center`}>
-          <Icon className={`w-6 h-6 ${iconColor}`} />
+        <div className={`w-12 h-12 ${iconBgColor} rounded-xl flex items-center justify-center transition-all duration-300 group-hover:scale-110 group-hover:rotate-3`}>
+          <Icon className={`w-6 h-6 ${iconColor} transition-transform duration-300 group-hover:scale-110`} />
         </div>
       </div>
     </div>

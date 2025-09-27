@@ -72,15 +72,40 @@ export default function Dashboard() {
 
   if (isLoading) {
     return (
-      <div className="space-y-6">
+      <div className="space-y-6 animate-fadeInUp">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           {[...Array(4)].map((_, i) => (
-            <div key={i} className="bg-white rounded-xl shadow-sm p-6 animate-pulse">
-              <div className="h-4 bg-gray-200 rounded mb-2"></div>
-              <div className="h-8 bg-gray-200 rounded mb-1"></div>
-              <div className="h-3 bg-gray-200 rounded w-2/3"></div>
+            <div key={i} className="bg-white rounded-xl shadow-sm p-6 animate-pulse border border-gray-100">
+              <div className="flex items-center justify-between">
+                <div className="flex-1">
+                  <div className="skeleton h-4 w-20 mb-3"></div>
+                  <div className="skeleton h-8 w-24 mb-2"></div>
+                  <div className="skeleton h-3 w-16"></div>
+                </div>
+                <div className="skeleton w-12 h-12 rounded-xl"></div>
+              </div>
             </div>
           ))}
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-100">
+            <div className="skeleton h-6 w-32 mb-4"></div>
+            <div className="skeleton h-64 w-full rounded-lg"></div>
+          </div>
+          <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-100">
+            <div className="skeleton h-6 w-28 mb-4"></div>
+            <div className="space-y-3">
+              {[...Array(4)].map((_, i) => (
+                <div key={i} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                  <div className="flex items-center space-x-3">
+                    <div className="skeleton w-4 h-4 rounded-full"></div>
+                    <div className="skeleton h-4 w-20"></div>
+                  </div>
+                  <div className="skeleton h-4 w-8"></div>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       </div>
     );
@@ -115,7 +140,7 @@ export default function Dashboard() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 page-transition">
       {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         <StatsCard

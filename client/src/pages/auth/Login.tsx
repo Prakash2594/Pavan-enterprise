@@ -58,14 +58,14 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-neutral-light px-4">
-      <Card className="w-full max-w-md">
+    <div className="min-h-screen flex items-center justify-center bg-neutral-light px-4 page-transition">
+      <Card className="w-full max-w-md hover-lift animate-fadeInUp">
         <CardHeader className="text-center">
-          <div className="mx-auto mb-4 w-16 h-16 bg-gradient-to-br from-primary to-accent rounded-xl flex items-center justify-center">
-            <span className="text-white font-inter font-bold text-2xl">P</span>
+          <div className="mx-auto mb-4 w-16 h-16 bg-gradient-to-br from-primary to-accent rounded-xl flex items-center justify-center transition-all duration-300 hover:scale-110 hover:rotate-3 hover:shadow-lg animate-bounce-slow">
+            <span className="text-white font-inter font-bold text-2xl transition-transform duration-300">P</span>
           </div>
-          <CardTitle className="text-2xl font-inter font-bold">Welcome to {appName}</CardTitle>
-          <CardDescription>Sign in to your account to continue</CardDescription>
+          <CardTitle className="text-2xl font-inter font-bold animate-fadeInDown">Welcome to {appName}</CardTitle>
+          <CardDescription className="animate-fadeInUp">Sign in to your account to continue</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
