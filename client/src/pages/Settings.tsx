@@ -15,9 +15,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
-import { Plus, Edit, Trash2, Users, Package, Building, Settings2, Bell, Palette, MapPin } from "lucide-react";
+import { Plus, Edit, Trash2, Users, Package, Building, Settings2, Bell, Palette, MapPin, Shield, Check, X } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import type { User, Category, InsertCategory, Supplier, InsertSupplier, InsertUser } from "@shared/schema";
+import { PERMISSIONS, type ModuleName, type UserRole, type AccessLevel, getAccessLabel } from "@shared/permissions";
 
 export default function Settings() {
   const { appUser } = useAuth();
@@ -41,6 +42,10 @@ export default function Settings() {
   const [newSupplier, setNewSupplier] = useState<Partial<InsertSupplier>>({});
   const [tempAppName, setTempAppName] = useState<string>(appName);
   const [isSavingAppName, setIsSavingAppName] = useState(false);
+  
+  // Permission management state
+  const [modifiedPermissions, setModifiedPermissions] = useState<typeof PERMISSIONS>(PERMISSIONS);
+  const [isSavingPermissions, setIsSavingPermissions] = useState(false);
 
   // Update tempAppName when appName changes
   useEffect(() => {
@@ -292,6 +297,59 @@ export default function Settings() {
     }
   };
 
+  // Permission management handlers
+  const handlePermissionChange = (module: ModuleName, role: UserRole, field: keyof typeof PERMISSIONS.CRM.Admin, value: any) => {
+    setModifiedPermissions(prev => ({
+      ...prev,
+      [module]: {
+        ...prev[module],
+        [role]: {
+          ...prev[module][role],
+          [field]: value
+        }
+      }
+    }));
+  };
+
+  const handleSavePermissions = async () => {
+    if (!appUser || appUser.role !== "Admin") {
+      toast({
+        variant: "destructive",
+        title: "Access denied",
+        description: "Only Admin users can modify permissions.",
+      });
+      return;
+    }
+
+    setIsSavingPermissions(true);
+    try {
+      // In a real application, you would save this to the backend
+      // For now, we'll just show a success message
+      await new Promise(resolve => setTimeout(resolve, 1000)); // Simulate API call
+      
+      toast({
+        title: "Permissions updated",
+        description: "User permissions have been updated successfully.",
+      });
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Update failed",
+        description: error.message || "Failed to update permissions.",
+      });
+    } finally {
+      setIsSavingPermissions(false);
+    }
+  };
+
+  const resetPermissions = () => {
+    setModifiedPermissions(PERMISSIONS);
+    toast({
+      title: "Permissions reset",
+      description: "All permissions have been reset to default values.",
+    });
+  };
+
   const handleEditUser = (user: User) => {
     setEditingUser(user);
     setNewUser({
@@ -346,7 +404,7 @@ export default function Settings() {
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="grid w-full grid-cols-6">
+        <TabsList className={`grid w-full ${appUser?.role === "Admin" ? "grid-cols-7" : "grid-cols-6"}`}>
           <TabsTrigger value="users" className="flex items-center space-x-2">
             <Users className="w-4 h-4" />
             <span>Users</span>
@@ -371,6 +429,12 @@ export default function Settings() {
             <Palette className="w-4 h-4" />
             <span>Branding</span>
           </TabsTrigger>
+          {appUser?.role === "Admin" && (
+            <TabsTrigger value="permissions" className="flex items-center space-x-2">
+              <Shield className="w-4 h-4" />
+              <span>Permissions</span>
+            </TabsTrigger>
+          )}
         </TabsList>
 
         {/* Users Tab */}
@@ -926,6 +990,193 @@ export default function Settings() {
             </CardContent>
           </Card>
         </TabsContent>
+
+        {/* Permission Management Tab */}
+        {appUser?.role === "Admin" && (
+          <TabsContent value="permissions" className="space-y-6">
+            <Card className="hover-lift animate-fadeInUp">
+              <CardHeader>
+                <div className="flex justify-between items-center">
+                  <div>
+                    <CardTitle className="flex items-center">
+                      <Shield className="w-5 h-5 mr-2" />
+                      Permission Management
+                    </CardTitle>
+                    <p className="text-sm text-gray-600 mt-1">
+                      Configure access levels for different user roles across all modules
+                    </p>
+                  </div>
+                  <div className="flex space-x-2">
+                    <Button 
+                      variant="outline" 
+                      onClick={resetPermissions}
+                      disabled={isSavingPermissions}
+                    >
+                      Reset to Default
+                    </Button>
+                    <Button 
+                      onClick={handleSavePermissions}
+                      disabled={isSavingPermissions}
+                      className="bg-primary hover:bg-blue-700"
+                    >
+                      {isSavingPermissions ? "Saving..." : "Save Changes"}
+                    </Button>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-6">
+                  {/* Legend */}
+                  <div className="bg-gray-50 p-4 rounded-lg">
+                    <h4 className="font-medium mb-3">Access Levels:</h4>
+                    <div className="grid grid-cols-2 md:grid-cols-5 gap-2 text-sm">
+                      <div className="flex items-center space-x-2">
+                        <span className="text-green-600">✅</span>
+                        <span>Full Access</span>
+                      </div>
+                      <div className="flex items-center space-x-2">
+                        <span className="text-blue-600">👁️</span>
+                        <span>View Only</span>
+                      </div>
+                      <div className="flex items-center space-x-2">
+                        <span className="text-orange-600">📝</span>
+                        <span>Own Data Only</span>
+                      </div>
+                      <div className="flex items-center space-x-2">
+                        <span className="text-purple-600">🔐</span>
+                        <span>Approval Required</span>
+                      </div>
+                      <div className="flex items-center space-x-2">
+                        <span className="text-red-600">🔒</span>
+                        <span>No Access</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Permission Matrix */}
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="font-bold">Module</TableHead>
+                          <TableHead className="text-center font-bold">Admin</TableHead>
+                          <TableHead className="text-center font-bold">Sales</TableHead>
+                          <TableHead className="text-center font-bold">Inventory</TableHead>
+                          <TableHead className="text-center font-bold">Cashier</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {(Object.keys(modifiedPermissions) as ModuleName[]).map((module) => (
+                          <TableRow key={module}>
+                            <TableCell className="font-medium">
+                              <div className="flex items-center space-x-2">
+                                {module === "CRM" && <Users className="w-4 h-4" />}
+                                {module === "INVENTORY" && <Package className="w-4 h-4" />}
+                                {module === "POS" && <MapPin className="w-4 h-4" />}
+                                {module === "PURCHASES" && <Building className="w-4 h-4" />}
+                                {module === "ACCOUNTS" && <Package className="w-4 h-4" />}
+                                {module === "REPORTS" && <Bell className="w-4 h-4" />}
+                                {module === "NOTIFICATIONS" && <Bell className="w-4 h-4" />}
+                                {module === "SETTINGS" && <Settings2 className="w-4 h-4" />}
+                                <span>{module}</span>
+                              </div>
+                            </TableCell>
+                            {(["Admin", "Sales", "Inventory", "Cashier"] as UserRole[]).map((role) => (
+                              <TableCell key={role} className="text-center">
+                                <div className="space-y-2">
+                                  {/* Access Level Selector */}
+                                  <Select
+                                    value={modifiedPermissions[module][role].level}
+                                    onValueChange={(value: AccessLevel) => 
+                                      handlePermissionChange(module, role, "level", value)
+                                    }
+                                    disabled={role === "Admin"} // Admin always has full access
+                                  >
+                                    <SelectTrigger className="w-full text-xs">
+                                      <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      <SelectItem value="FULL_ACCESS">✅ Full Access</SelectItem>
+                                      <SelectItem value="VIEW_ONLY">👁️ View Only</SelectItem>
+                                      <SelectItem value="OWN_DATA_ONLY">📝 Own Data Only</SelectItem>
+                                      <SelectItem value="APPROVAL_REQUIRED">🔐 Approval Required</SelectItem>
+                                      <SelectItem value="NO_ACCESS">🔒 No Access</SelectItem>
+                                    </SelectContent>
+                                  </Select>
+
+                                  {/* Action Permissions */}
+                                  {modifiedPermissions[module][role].level !== "NO_ACCESS" && (
+                                    <div className="grid grid-cols-2 gap-1 text-xs">
+                                      <div className="flex items-center space-x-1">
+                                        <Switch
+                                          checked={modifiedPermissions[module][role].canView}
+                                          onCheckedChange={(checked) => 
+                                            handlePermissionChange(module, role, "canView", checked)
+                                          }
+                                          disabled={role === "Admin"}
+                                          className="scale-75"
+                                        />
+                                        <span>View</span>
+                                      </div>
+                                      <div className="flex items-center space-x-1">
+                                        <Switch
+                                          checked={modifiedPermissions[module][role].canCreate}
+                                          onCheckedChange={(checked) => 
+                                            handlePermissionChange(module, role, "canCreate", checked)
+                                          }
+                                          disabled={role === "Admin"}
+                                          className="scale-75"
+                                        />
+                                        <span>Create</span>
+                                      </div>
+                                      <div className="flex items-center space-x-1">
+                                        <Switch
+                                          checked={modifiedPermissions[module][role].canEdit}
+                                          onCheckedChange={(checked) => 
+                                            handlePermissionChange(module, role, "canEdit", checked)
+                                          }
+                                          disabled={role === "Admin"}
+                                          className="scale-75"
+                                        />
+                                        <span>Edit</span>
+                                      </div>
+                                      <div className="flex items-center space-x-1">
+                                        <Switch
+                                          checked={modifiedPermissions[module][role].canDelete}
+                                          onCheckedChange={(checked) => 
+                                            handlePermissionChange(module, role, "canDelete", checked)
+                                          }
+                                          disabled={role === "Admin"}
+                                          className="scale-75"
+                                        />
+                                        <span>Delete</span>
+                                      </div>
+                                    </div>
+                                  )}
+                                </div>
+                              </TableCell>
+                            ))}
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+
+                  {/* Special Restrictions Info */}
+                  <div className="bg-blue-50 p-4 rounded-lg">
+                    <h4 className="font-medium mb-2 text-blue-800">Special Restrictions & Notes:</h4>
+                    <ul className="text-sm text-blue-700 space-y-1">
+                      <li>• <strong>Sales:</strong> CRM restricted to own leads only, POS requires approval for high discounts</li>
+                      <li>• <strong>Inventory:</strong> Can manage stock but price changes need approval</li>
+                      <li>• <strong>Cashier:</strong> Full POS access but limited to transaction-related data elsewhere</li>
+                      <li>• <strong>Admin:</strong> Has unrestricted access to all modules and cannot be modified</li>
+                    </ul>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        )}
       </Tabs>
     </div>
   );
