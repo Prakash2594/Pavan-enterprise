@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import { useAppConfig } from "@/contexts/AppConfigContext";
@@ -43,7 +43,7 @@ export default function Settings() {
   const [isSavingAppName, setIsSavingAppName] = useState(false);
 
   // Update tempAppName when appName changes
-  useState(() => {
+  useEffect(() => {
     setTempAppName(appName);
   }, [appName]);
 
