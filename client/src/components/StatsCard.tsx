@@ -8,6 +8,8 @@ interface StatsCardProps {
   trend?: 'up' | 'down' | 'neutral';
   iconColor?: string;
   iconBgColor?: string;
+  onClick?: () => void;
+  clickable?: boolean;
 }
 
 export default function StatsCard({
@@ -17,7 +19,9 @@ export default function StatsCard({
   icon: Icon,
   trend = 'neutral',
   iconColor = 'text-primary',
-  iconBgColor = 'bg-primary/10'
+  iconBgColor = 'bg-primary/10',
+  onClick,
+  clickable = false
 }: StatsCardProps) {
   const getTrendColor = () => {
     switch (trend) {
@@ -31,7 +35,13 @@ export default function StatsCard({
   };
 
   return (
-    <div className="bg-white rounded-xl shadow-sm hover:shadow-md transition-shadow p-6">
+    <div 
+      className={`bg-white rounded-xl shadow-sm hover:shadow-md transition-shadow p-6 ${
+        clickable ? 'cursor-pointer hover:scale-[1.02] transition-transform' : ''
+      }`}
+      onClick={clickable ? onClick : undefined}
+      data-testid={clickable ? `clickable-${title.toLowerCase().replace(/\s+/g, '-')}` : `stats-${title.toLowerCase().replace(/\s+/g, '-')}`}
+    >
       <div className="flex items-center justify-between">
         <div>
           <p className="text-sm font-medium text-gray-500">{title}</p>
