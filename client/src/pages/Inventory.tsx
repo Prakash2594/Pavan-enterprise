@@ -13,8 +13,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Plus, Search, Package, AlertTriangle, Edit, Trash2, Filter, Info, Eye } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Plus, Search, Package, AlertTriangle, Edit, Trash2, Filter, Info, Eye, Upload, Download, FileSpreadsheet } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { generateProductTemplate, parseProductFile, downloadFile, type ImportResult } from "@/lib/importExport";
 import type { Product, InsertProduct, Category, Supplier } from "@shared/schema";
 
 export default function Inventory() {
@@ -34,6 +36,11 @@ export default function Inventory() {
     threshold: 10,
     isActive: true,
   });
+  
+  // Import/Export state
+  const [activeTab, setActiveTab] = useState("products");
+  const [isImporting, setIsImporting] = useState(false);
+  const [importResult, setImportResult] = useState<ImportResult | null>(null);
 
   // Role-specific restrictions
   const isViewOnly = hasRestriction("INVENTORY", "product_details_only"); // Sales and Cashier users
@@ -129,6 +136,62 @@ export default function Inventory() {
     },
   });
 
+  // Import/Export handlers
+  const handleDownloadTemplate = () => {
+    const result = generateProductTemplate();
+    if (result.success && result.blob && result.fileName) {
+      downloadFile(result.blob, result.fileName);
+      toast({
+        title: "Template Downloaded",
+        description: "Product import template has been downloaded successfully.",
+      });
+    } else {
+      toast({
+        variant: "destructive",
+        title: "Download Failed", 
+        description: result.error || "Failed to generate template",
+      });
+    }
+  };
+
+  const handleFileImport = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    setIsImporting(true);
+    setImportResult(null);
+
+    try {
+      const result = await parseProductFile(file);
+      setImportResult(result);
+
+      if (result.success && result.data) {
+        // Here you would typically send the data to the backend
+        // For now, just show success message
+        toast({
+          title: "Import Successful",
+          description: `${result.validRows} products ready for import out of ${result.totalRows} total rows.`,
+        });
+      } else {
+        toast({
+          variant: "destructive",
+          title: "Import Failed",
+          description: `Import validation failed. ${result.errors?.length || 0} errors found.`,
+        });
+      }
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Import Error",
+        description: error.message || "Failed to process the uploaded file",
+      });
+    } finally {
+      setIsImporting(false);
+      // Reset the input
+      event.target.value = '';
+    }
+  };
+
   const resetForm = () => {
     setNewProduct({
       quantity: 0,
@@ -212,11 +275,11 @@ export default function Inventory() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 page-transition">
       {/* Header */}
       <div className="flex justify-between items-center">
         <div>
-          <h1 className="text-2xl font-bold text-neutral-dark">Inventory Management</h1>
+          <h1 className="text-2xl font-bold text-neutral-dark animate-fadeInDown">Inventory Management</h1>
           {isViewOnly && userRole === "Sales" && (
             <p className="text-sm text-blue-600 mt-1">
               <Info className="w-4 h-4 inline mr-1" />
@@ -230,20 +293,42 @@ export default function Inventory() {
             </p>
           )}
         </div>
-        {canCreate && (
-          <Dialog open={isAddProductOpen} onOpenChange={(open) => {
-            setIsAddProductOpen(open);
-            if (!open) {
-              setEditingProduct(null);
-              resetForm();
-            }
-          }}>
-            <DialogTrigger asChild>
-              <Button className="bg-primary hover:bg-blue-700">
-                <Plus className="w-4 h-4 mr-2" />
-                Add Product
-              </Button>
-            </DialogTrigger>
+      </div>
+
+      {/* Tabs */}
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
+        <TabsList className="grid w-full grid-cols-3 animate-fadeInUp">
+          <TabsTrigger value="products" className="flex items-center space-x-2">
+            <Package className="w-4 h-4" />
+            <span>Products</span>
+          </TabsTrigger>
+          <TabsTrigger value="stock-ledger" className="flex items-center space-x-2">
+            <FileSpreadsheet className="w-4 h-4" />
+            <span>Stock Ledger</span>
+          </TabsTrigger>
+          <TabsTrigger value="import-export" className="flex items-center space-x-2">
+            <Upload className="w-4 h-4" />
+            <span>Import/Export</span>
+          </TabsTrigger>
+        </TabsList>
+
+        {/* Products Tab */}
+        <TabsContent value="products" className="space-y-6">
+          <div className="flex justify-between items-center">
+            {canCreate && (
+              <Dialog open={isAddProductOpen} onOpenChange={(open) => {
+                setIsAddProductOpen(open);
+                if (!open) {
+                  setEditingProduct(null);
+                  resetForm();
+                }
+              }}>
+                <DialogTrigger asChild>
+                  <Button className="bg-primary hover:bg-blue-700">
+                    <Plus className="w-4 h-4 mr-2" />
+                    Add Product
+                  </Button>
+                </DialogTrigger>
           <DialogContent className="max-w-2xl">
             <DialogHeader>
               <DialogTitle>{editingProduct ? "Edit Product" : "Add New Product"}</DialogTitle>
@@ -608,6 +693,156 @@ export default function Inventory() {
           </Table>
         </CardContent>
       </Card>
+        </TabsContent>
+        
+        {/* Stock Ledger Tab - Placeholder */}
+        <TabsContent value="stock-ledger" className="space-y-6">
+          <Card className="hover-lift animate-fadeInUp">
+            <CardHeader>
+              <CardTitle className="flex items-center">
+                <FileSpreadsheet className="w-5 h-5 mr-2" />
+                Stock Ledger (Movement Log)
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-center py-12 text-gray-500">
+                <FileSpreadsheet className="w-16 h-16 mx-auto mb-4 text-gray-300" />
+                <h3 className="text-lg font-medium mb-2">Coming Soon</h3>
+                <p className="text-sm">Stock movement tracking will be available here</p>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Import/Export Tab */}
+        <TabsContent value="import-export" className="space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {/* Download Templates */}
+            <Card className="hover-lift animate-fadeInUp">
+              <CardHeader>
+                <CardTitle className="flex items-center">
+                  <Download className="w-5 h-5 mr-2" />
+                  Download Templates
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <p className="text-sm text-gray-600">
+                  Download Excel templates with the correct format for importing data.
+                </p>
+                <div className="space-y-2">
+                  <Button onClick={handleDownloadTemplate} className="w-full">
+                    <Download className="w-4 h-4 mr-2" />
+                    Product Import Template
+                  </Button>
+                  <Button variant="outline" className="w-full">
+                    <Download className="w-4 h-4 mr-2" />
+                    Customer Import Template (Coming Soon)
+                  </Button>
+                  <Button variant="outline" className="w-full">
+                    <Download className="w-4 h-4 mr-2" />
+                    Supplier Import Template (Coming Soon)
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Upload Files */}
+            <Card className="hover-lift animate-fadeInUp">
+              <CardHeader>
+                <CardTitle className="flex items-center">
+                  <Upload className="w-5 h-5 mr-2" />
+                  Upload Excel Files
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <p className="text-sm text-gray-600">
+                  Upload filled Excel templates to import data into your system.
+                </p>
+                <div className="space-y-4">
+                  <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center">
+                    <FileSpreadsheet className="w-12 h-12 mx-auto mb-4 text-gray-400" />
+                    <p className="text-sm text-gray-600 mb-4">
+                      Click to upload Excel file or drag and drop
+                    </p>
+                    <input
+                      type="file"
+                      accept=".xlsx,.xls"
+                      onChange={handleFileImport}
+                      disabled={isImporting}
+                      className="hidden"
+                      id="import-file"
+                    />
+                    <label
+                      htmlFor="import-file"
+                      className="inline-flex items-center px-4 py-2 bg-primary text-white rounded-md cursor-pointer hover:bg-blue-700 disabled:opacity-50"
+                    >
+                      {isImporting ? (
+                        <>
+                          <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                          Processing...
+                        </>
+                      ) : (
+                        <>
+                          <Upload className="w-4 h-4 mr-2" />
+                          Select File
+                        </>
+                      )}
+                    </label>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Import Results */}
+          {importResult && (
+            <Card className="animate-fadeInUp">
+              <CardHeader>
+                <CardTitle className="flex items-center">
+                  <Info className="w-5 h-5 mr-2" />
+                  Import Results
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                {importResult.success ? (
+                  <div className="bg-green-50 border border-green-200 rounded-lg p-4">
+                    <div className="flex items-center">
+                      <div className="w-2 h-2 bg-green-500 rounded-full mr-2"></div>
+                      <span className="text-green-800 font-medium">
+                        Import Successful: {importResult.validRows} out of {importResult.totalRows} rows ready
+                      </span>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="bg-red-50 border border-red-200 rounded-lg p-4">
+                    <div className="flex items-center mb-2">
+                      <AlertTriangle className="w-4 h-4 text-red-600 mr-2" />
+                      <span className="text-red-800 font-medium">
+                        Import Failed: {importResult.errors?.length || 0} errors found
+                      </span>
+                    </div>
+                    {importResult.errors && (
+                      <ul className="text-sm text-red-700 space-y-1 mt-2">
+                        {importResult.errors.slice(0, 5).map((error, index) => (
+                          <li key={index} className="flex items-start">
+                            <span className="text-red-400 mr-2">•</span>
+                            {error}
+                          </li>
+                        ))}
+                        {importResult.errors.length > 5 && (
+                          <li className="text-red-600">
+                            ... and {importResult.errors.length - 5} more errors
+                          </li>
+                        )}
+                      </ul>
+                    )}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          )}
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
