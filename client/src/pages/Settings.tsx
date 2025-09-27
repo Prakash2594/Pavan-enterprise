@@ -17,7 +17,7 @@ import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
 import { Plus, Edit, Trash2, Users, Package, Building, Settings2, Bell, Palette, MapPin, Shield, Check, X } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import type { User, Category, InsertCategory, Supplier, InsertSupplier, InsertUser } from "@shared/schema";
+import type { User, Category, InsertCategory, Supplier, InsertSupplier, InsertUser, Role, InsertRole, RolePermission, InsertRolePermission } from "@shared/schema";
 import { PERMISSIONS, type ModuleName, type UserRole, type AccessLevel, getAccessLabel } from "@shared/permissions";
 
 export default function Settings() {
@@ -33,6 +33,8 @@ export default function Settings() {
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
   const [editingSupplier, setEditingSupplier] = useState<Supplier | null>(null);
+  const [editingRole, setEditingRole] = useState<Role | null>(null);
+  const [isAddRoleOpen, setIsAddRoleOpen] = useState(false);
   
   const [newUser, setNewUser] = useState<Partial<InsertUser>>({
     role: "Sales",
@@ -40,6 +42,10 @@ export default function Settings() {
   });
   const [newCategory, setNewCategory] = useState<Partial<InsertCategory>>({});
   const [newSupplier, setNewSupplier] = useState<Partial<InsertSupplier>>({});
+  const [newRole, setNewRole] = useState<Partial<InsertRole>>({
+    isActive: true,
+    isSystemRole: false,
+  });
   const [tempAppName, setTempAppName] = useState<string>(appName);
   const [isSavingAppName, setIsSavingAppName] = useState(false);
   
@@ -105,6 +111,11 @@ export default function Settings() {
   const { data: suppliers = [], isLoading: suppliersLoading } = useQuery<Supplier[]>({
     queryKey: ["/api/suppliers"],
     enabled: !!appUser,
+  });
+
+  const { data: roles = [], isLoading: rolesLoading } = useQuery<Role[]>({
+    queryKey: ["/api/roles"],
+    enabled: !!appUser && appUser.role === "Admin",
   });
 
   // User mutations
@@ -243,6 +254,72 @@ export default function Settings() {
     },
   });
 
+  // Role mutations
+  const createRoleMutation = useMutation({
+    mutationFn: async (roleData: InsertRole) => {
+      const response = await apiRequest("POST", "/api/roles", roleData);
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/roles"] });
+      setIsAddRoleOpen(false);
+      setNewRole({ isActive: true, isSystemRole: false });
+      toast({
+        title: "Role created",
+        description: "New role has been added successfully.",
+      });
+    },
+    onError: () => {
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: "Failed to create role.",
+      });
+    },
+  });
+
+  const updateRoleMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: Partial<InsertRole> }) => {
+      const response = await apiRequest("PUT", `/api/roles/${id}`, data);
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/roles"] });
+      setEditingRole(null);
+      toast({
+        title: "Role updated",
+        description: "Role has been updated successfully.",
+      });
+    },
+    onError: () => {
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: "Failed to update role.",
+      });
+    },
+  });
+
+  const deleteRoleMutation = useMutation({
+    mutationFn: async (id: number) => {
+      await apiRequest("DELETE", `/api/roles/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/roles"] });
+      toast({
+        title: "Role deleted",
+        description: "Role has been deleted successfully.",
+      });
+    },
+    onError: () => {
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: "Failed to delete role. System roles cannot be deleted.",
+      });
+    },
+  });
+
   const handleUserSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newUser.name || !newUser.email || !newUser.password) {
@@ -294,6 +371,24 @@ export default function Settings() {
       updateSupplierMutation.mutate({ id: editingSupplier.id, data: newSupplier as InsertSupplier });
     } else {
       createSupplierMutation.mutate(newSupplier as InsertSupplier);
+    }
+  };
+
+  const handleRoleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newRole.name) {
+      toast({
+        variant: "destructive",
+        title: "Validation Error",
+        description: "Role name is required.",
+      });
+      return;
+    }
+
+    if (editingRole) {
+      updateRoleMutation.mutate({ id: editingRole.id, data: newRole as InsertRole });
+    } else {
+      createRoleMutation.mutate(newRole as InsertRole);
     }
   };
 
@@ -383,7 +478,18 @@ export default function Settings() {
     setIsAddSupplierOpen(true);
   };
 
-  if (usersLoading || categoriesLoading || suppliersLoading) {
+  const handleEditRole = (role: Role) => {
+    setEditingRole(role);
+    setNewRole({
+      name: role.name,
+      description: role.description || "",
+      isActive: role.isActive,
+      isSystemRole: role.isSystemRole,
+    });
+    setIsAddRoleOpen(true);
+  };
+
+  if (usersLoading || categoriesLoading || suppliersLoading || rolesLoading) {
     return (
       <div className="space-y-6">
         <h1 className="text-2xl font-bold">Settings</h1>
@@ -404,7 +510,7 @@ export default function Settings() {
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className={`grid w-full ${appUser?.role === "Admin" ? "grid-cols-7" : "grid-cols-6"}`}>
+        <TabsList className={`grid w-full ${appUser?.role === "Admin" ? "grid-cols-8" : "grid-cols-6"}`}>
           <TabsTrigger value="users" className="flex items-center space-x-2">
             <Users className="w-4 h-4" />
             <span>Users</span>
@@ -430,10 +536,16 @@ export default function Settings() {
             <span>Branding</span>
           </TabsTrigger>
           {appUser?.role === "Admin" && (
-            <TabsTrigger value="permissions" className="flex items-center space-x-2">
-              <Shield className="w-4 h-4" />
-              <span>Permissions</span>
-            </TabsTrigger>
+            <>
+              <TabsTrigger value="roles" className="flex items-center space-x-2">
+                <Shield className="w-4 h-4" />
+                <span>Roles</span>
+              </TabsTrigger>
+              <TabsTrigger value="permissions" className="flex items-center space-x-2">
+                <Shield className="w-4 h-4" />
+                <span>Permissions</span>
+              </TabsTrigger>
+            </>
           )}
         </TabsList>
 
@@ -990,6 +1102,148 @@ export default function Settings() {
             </CardContent>
           </Card>
         </TabsContent>
+
+        {/* Roles Management Tab */}
+        {appUser?.role === "Admin" && (
+          <TabsContent value="roles" className="space-y-6">
+            <Card>
+              <CardHeader>
+                <div className="flex justify-between items-center">
+                  <CardTitle>Role Management</CardTitle>
+                  <Dialog open={isAddRoleOpen} onOpenChange={(open) => {
+                    setIsAddRoleOpen(open);
+                    if (!open) {
+                      setEditingRole(null);
+                      setNewRole({ isActive: true, isSystemRole: false });
+                    }
+                  }}>
+                    <DialogTrigger asChild>
+                      <Button className="bg-primary hover:bg-blue-700">
+                        <Plus className="w-4 h-4 mr-2" />
+                        Add Role
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                      <DialogHeader>
+                        <DialogTitle>{editingRole ? "Edit Role" : "Add New Role"}</DialogTitle>
+                      </DialogHeader>
+                      <form onSubmit={handleRoleSubmit} className="space-y-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="roleName">Role Name *</Label>
+                          <Input
+                            id="roleName"
+                            value={newRole.name || ""}
+                            onChange={(e) => setNewRole({ ...newRole, name: e.target.value })}
+                            placeholder="e.g., Manager, Marketing Executive"
+                            required
+                            disabled={editingRole?.isSystemRole}
+                          />
+                        </div>
+                        
+                        <div className="space-y-2">
+                          <Label htmlFor="roleDescription">Description</Label>
+                          <Textarea
+                            id="roleDescription"
+                            value={newRole.description || ""}
+                            onChange={(e) => setNewRole({ ...newRole, description: e.target.value })}
+                            placeholder="Brief description of this role's responsibilities"
+                            rows={3}
+                            disabled={editingRole?.isSystemRole}
+                          />
+                        </div>
+
+                        <div className="flex items-center space-x-2">
+                          <Switch
+                            checked={newRole.isActive || false}
+                            onCheckedChange={(checked) => setNewRole({ ...newRole, isActive: checked })}
+                            disabled={editingRole?.isSystemRole}
+                          />
+                          <Label>Active Role</Label>
+                        </div>
+
+                        {editingRole?.isSystemRole && (
+                          <div className="bg-blue-50 p-3 rounded-lg">
+                            <p className="text-sm text-blue-700">
+                              This is a system role and cannot be modified. System roles are essential for the application to function properly.
+                            </p>
+                          </div>
+                        )}
+
+                        <div className="flex justify-end space-x-2">
+                          <Button type="button" variant="outline" onClick={() => setIsAddRoleOpen(false)}>
+                            Cancel
+                          </Button>
+                          <Button 
+                            type="submit" 
+                            disabled={createRoleMutation.isPending || updateRoleMutation.isPending || editingRole?.isSystemRole}
+                          >
+                            {(createRoleMutation.isPending || updateRoleMutation.isPending) ? "Saving..." : editingRole ? "Update Role" : "Create Role"}
+                          </Button>
+                        </div>
+                      </form>
+                    </DialogContent>
+                  </Dialog>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Role Name</TableHead>
+                      <TableHead>Description</TableHead>
+                      <TableHead>Type</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {roles.map((role: Role) => (
+                      <TableRow key={role.id}>
+                        <TableCell className="font-medium">{role.name}</TableCell>
+                        <TableCell>
+                          <div className="max-w-xs truncate">
+                            {role.description || "No description"}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant={role.isSystemRole ? "default" : "outline"}>
+                            {role.isSystemRole ? "System" : "Custom"}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant={role.isActive ? "default" : "secondary"}>
+                            {role.isActive ? "Active" : "Inactive"}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex space-x-2">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleEditRole(role)}
+                            >
+                              <Edit className="w-4 h-4" />
+                            </Button>
+                            {!role.isSystemRole && (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => deleteRoleMutation.mutate(role.id)}
+                                disabled={deleteRoleMutation.isPending}
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </Button>
+                            )}
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        )}
 
         {/* Permission Management Tab */}
         {appUser?.role === "Admin" && (
