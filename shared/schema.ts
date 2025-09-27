@@ -109,6 +109,16 @@ export const leadInteractions = pgTable("lead_interactions", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// App configuration table for centralized settings
+export const appConfig = pgTable("app_config", {
+  id: serial("id").primaryKey(),
+  key: text("key").notNull().unique(),
+  value: text("value").notNull(),
+  description: text("description"),
+  updatedAt: timestamp("updated_at").defaultNow(),
+  updatedBy: integer("updated_by").references(() => users.id),
+});
+
 // Insert schemas
 export const insertUserSchema = createInsertSchema(users).omit({ id: true, createdAt: true });
 export const insertLeadSchema = createInsertSchema(leads).omit({ id: true, createdAt: true, updatedAt: true });
@@ -118,6 +128,7 @@ export const insertProductSchema = createInsertSchema(products).omit({ id: true,
 export const insertOrderSchema = createInsertSchema(orders).omit({ id: true, createdAt: true });
 export const insertOrderItemSchema = createInsertSchema(orderItems).omit({ id: true });
 export const insertLeadInteractionSchema = createInsertSchema(leadInteractions).omit({ id: true, createdAt: true });
+export const insertAppConfigSchema = createInsertSchema(appConfig).omit({ id: true, updatedAt: true });
 
 // Types
 export type User = typeof users.$inferSelect;
@@ -136,3 +147,5 @@ export type OrderItem = typeof orderItems.$inferSelect;
 export type InsertOrderItem = z.infer<typeof insertOrderItemSchema>;
 export type LeadInteraction = typeof leadInteractions.$inferSelect;
 export type InsertLeadInteraction = z.infer<typeof insertLeadInteractionSchema>;
+export type AppConfig = typeof appConfig.$inferSelect;
+export type InsertAppConfig = z.infer<typeof insertAppConfigSchema>;
