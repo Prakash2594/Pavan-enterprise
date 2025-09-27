@@ -9,6 +9,8 @@ interface AuthContextType {
   appUser: AppUser | null;
   loading: boolean;
   setAppUser: (user: AppUser | null) => void;
+  justLoggedIn: boolean;
+  setJustLoggedIn: (value: boolean) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -17,6 +19,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
   const [appUser, setAppUser] = useState<AppUser | null>(null);
   const [loading, setLoading] = useState(true);
+  const [justLoggedIn, setJustLoggedIn] = useState(false);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
@@ -37,6 +40,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           const appUser = users.find((u: any) => u.email === user.email);
           if (appUser) {
             setAppUser(appUser);
+            setJustLoggedIn(true);
           } else {
             // User exists in Firebase but not in backend
             setAppUser(null);
@@ -62,6 +66,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     appUser,
     loading,
     setAppUser,
+    justLoggedIn,
+    setJustLoggedIn,
   };
 
   return (
