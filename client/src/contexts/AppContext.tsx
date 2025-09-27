@@ -11,7 +11,8 @@ const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [currency, setCurrency] = useState("₹");
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  // Default to collapsed on mobile and small screens for better UX
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
 
   const value = {
     currency,

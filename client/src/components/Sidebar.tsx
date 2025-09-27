@@ -3,6 +3,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useApp } from "@/contexts/AppContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useAppConfig } from "@/contexts/AppConfigContext";
+import { useEffect } from "react";
 import { 
   LayoutDashboard, 
   Users, 
@@ -27,10 +28,18 @@ const navigationItems = [
 
 export default function Sidebar() {
   const [location] = useLocation();
-  const { appUser } = useAuth();
+  const { appUser, justLoggedIn, setJustLoggedIn } = useAuth();
   const { sidebarCollapsed, setSidebarCollapsed } = useApp();
   const { canAccessModule, getModuleAccessLabel } = usePermissions();
   const { appName } = useAppConfig();
+
+  // Auto-collapse sidebar after login for better UX
+  useEffect(() => {
+    if (justLoggedIn) {
+      setSidebarCollapsed(true);
+      setJustLoggedIn(false);
+    }
+  }, [justLoggedIn, setSidebarCollapsed, setJustLoggedIn]);
 
   if (!appUser) return null;
 
@@ -41,7 +50,7 @@ export default function Sidebar() {
   return (
     <>
       {/* Desktop Sidebar */}
-      <aside className={`fixed left-0 top-0 h-full bg-white shadow-lg transition-all duration-300 z-40 hidden lg:block ${sidebarCollapsed ? 'w-16' : 'w-64'}`}>
+      <aside className={`fixed left-0 top-0 h-full bg-white shadow-lg transition-all duration-300 z-40 ${sidebarCollapsed ? 'w-16' : 'w-64'}`}>
         <div className="p-6">
           {/* Logo */}
           <div className={`flex items-center mb-8 ${sidebarCollapsed ? 'justify-center' : 'space-x-3'}`}>
