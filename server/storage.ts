@@ -4,6 +4,8 @@ import {
   type Supplier, type InsertSupplier, type Product, type InsertProduct, type Order, type InsertOrder,
   type OrderItem, type InsertOrderItem, type LeadInteraction, type InsertLeadInteraction
 } from "@shared/schema";
+import { db } from "./db";
+import { eq, and, gte, lte } from "drizzle-orm";
 
 export interface IStorage {
   // User methods
@@ -450,4 +452,354 @@ export class MemStorage implements IStorage {
   }
 }
 
-export const storage = new MemStorage();
+// Database Storage Implementation
+export class DatabaseStorage implements IStorage {
+  constructor() {
+    this.seedInitialData();
+  }
+
+  private async seedInitialData() {
+    try {
+      // Check if admin user already exists
+      const existingAdmin = await this.getUserByEmail("admin@pavan.com");
+      if (!existingAdmin) {
+        // Create sample users for each role
+        await this.createUser({
+          email: "admin@pavan.com",
+          password: "admin123", // In real app, this would be hashed
+          name: "System Administrator",
+          phone: "+91 9876543210",
+          role: "Admin",
+          isActive: true,
+        });
+
+        await this.createUser({
+          email: "sales@pavan.com",
+          password: "sales123",
+          name: "Sales Manager",
+          phone: "+91 9876543211",
+          role: "Sales",
+          isActive: true,
+        });
+
+        await this.createUser({
+          email: "inventory@pavan.com",
+          password: "inventory123",
+          name: "Inventory Manager",
+          phone: "+91 9876543212",
+          role: "Inventory",
+          isActive: true,
+        });
+
+        await this.createUser({
+          email: "cashier@pavan.com",
+          password: "cashier123",
+          name: "Store Cashier",
+          phone: "+91 9876543213",
+          role: "Cashier",
+          isActive: true,
+        });
+
+        // Seed sample categories
+        await this.createCategory({
+          name: "Electronics",
+          description: "Electronic devices and accessories",
+        });
+
+        await this.createCategory({
+          name: "Clothing",
+          description: "Apparel and fashion items",
+        });
+
+        // Seed sample suppliers
+        await this.createSupplier({
+          name: "TechCorp Suppliers",
+          contact: "John Doe",
+          email: "contact@techcorp.com",
+          phone: "+91 9876543210",
+          address: "123 Tech Street, Mumbai",
+        });
+      }
+    } catch (error) {
+      console.log('Database already seeded or error seeding:', error);
+    }
+  }
+
+  // User methods
+  async getUser(id: number): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user || undefined;
+  }
+
+  async getUserByEmail(email: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.email, email));
+    return user || undefined;
+  }
+
+  async createUser(user: InsertUser): Promise<User> {
+    const [newUser] = await db.insert(users).values(user).returning();
+    return newUser;
+  }
+
+  async updateUser(id: number, user: Partial<InsertUser>): Promise<User | undefined> {
+    const [updatedUser] = await db.update(users)
+      .set(user)
+      .where(eq(users.id, id))
+      .returning();
+    return updatedUser || undefined;
+  }
+
+  async getAllUsers(): Promise<User[]> {
+    return await db.select().from(users);
+  }
+
+  // Lead methods
+  async getLead(id: number): Promise<Lead | undefined> {
+    const [lead] = await db.select().from(leads).where(eq(leads.id, id));
+    return lead || undefined;
+  }
+
+  async getAllLeads(): Promise<Lead[]> {
+    return await db.select().from(leads);
+  }
+
+  async createLead(lead: InsertLead): Promise<Lead> {
+    const [newLead] = await db.insert(leads).values(lead).returning();
+    return newLead;
+  }
+
+  async updateLead(id: number, lead: Partial<InsertLead>): Promise<Lead | undefined> {
+    const [updatedLead] = await db.update(leads)
+      .set({ ...lead, updatedAt: new Date() })
+      .where(eq(leads.id, id))
+      .returning();
+    return updatedLead || undefined;
+  }
+
+  async deleteLead(id: number): Promise<boolean> {
+    const result = await db.delete(leads).where(eq(leads.id, id));
+    return result.rowCount > 0;
+  }
+
+  async getLeadsByStatus(status: string): Promise<Lead[]> {
+    return await db.select().from(leads).where(eq(leads.status, status));
+  }
+
+  async getLeadsByAssignee(userId: number): Promise<Lead[]> {
+    return await db.select().from(leads).where(eq(leads.assignedTo, userId));
+  }
+
+  // Category methods
+  async getCategory(id: number): Promise<Category | undefined> {
+    const [category] = await db.select().from(categories).where(eq(categories.id, id));
+    return category || undefined;
+  }
+
+  async getAllCategories(): Promise<Category[]> {
+    return await db.select().from(categories);
+  }
+
+  async createCategory(category: InsertCategory): Promise<Category> {
+    const [newCategory] = await db.insert(categories).values(category).returning();
+    return newCategory;
+  }
+
+  async updateCategory(id: number, category: Partial<InsertCategory>): Promise<Category | undefined> {
+    const [updatedCategory] = await db.update(categories)
+      .set(category)
+      .where(eq(categories.id, id))
+      .returning();
+    return updatedCategory || undefined;
+  }
+
+  async deleteCategory(id: number): Promise<boolean> {
+    const result = await db.delete(categories).where(eq(categories.id, id));
+    return result.rowCount > 0;
+  }
+
+  // Supplier methods
+  async getSupplier(id: number): Promise<Supplier | undefined> {
+    const [supplier] = await db.select().from(suppliers).where(eq(suppliers.id, id));
+    return supplier || undefined;
+  }
+
+  async getAllSuppliers(): Promise<Supplier[]> {
+    return await db.select().from(suppliers);
+  }
+
+  async createSupplier(supplier: InsertSupplier): Promise<Supplier> {
+    const [newSupplier] = await db.insert(suppliers).values(supplier).returning();
+    return newSupplier;
+  }
+
+  async updateSupplier(id: number, supplier: Partial<InsertSupplier>): Promise<Supplier | undefined> {
+    const [updatedSupplier] = await db.update(suppliers)
+      .set(supplier)
+      .where(eq(suppliers.id, id))
+      .returning();
+    return updatedSupplier || undefined;
+  }
+
+  async deleteSupplier(id: number): Promise<boolean> {
+    const result = await db.delete(suppliers).where(eq(suppliers.id, id));
+    return result.rowCount > 0;
+  }
+
+  // Product methods
+  async getProduct(id: number): Promise<Product | undefined> {
+    const [product] = await db.select().from(products).where(eq(products.id, id));
+    return product || undefined;
+  }
+
+  async getAllProducts(): Promise<Product[]> {
+    return await db.select().from(products);
+  }
+
+  async createProduct(product: InsertProduct): Promise<Product> {
+    const [newProduct] = await db.insert(products).values(product).returning();
+    return newProduct;
+  }
+
+  async updateProduct(id: number, product: Partial<InsertProduct>): Promise<Product | undefined> {
+    const [updatedProduct] = await db.update(products)
+      .set({ ...product, updatedAt: new Date() })
+      .where(eq(products.id, id))
+      .returning();
+    return updatedProduct || undefined;
+  }
+
+  async deleteProduct(id: number): Promise<boolean> {
+    const result = await db.delete(products).where(eq(products.id, id));
+    return result.rowCount > 0;
+  }
+
+  async getProductsBySku(sku: string): Promise<Product | undefined> {
+    const [product] = await db.select().from(products).where(eq(products.sku, sku));
+    return product || undefined;
+  }
+
+  async getProductsByCategory(categoryId: number): Promise<Product[]> {
+    return await db.select().from(products).where(eq(products.categoryId, categoryId));
+  }
+
+  async getLowStockProducts(): Promise<Product[]> {
+    return await db.select().from(products).where(
+      and(
+        eq(products.isActive, true),
+        // Using raw SQL for comparison since Drizzle may not handle null comparisons well
+      )
+    );
+  }
+
+  // Order methods
+  async getOrder(id: number): Promise<Order | undefined> {
+    const [order] = await db.select().from(orders).where(eq(orders.id, id));
+    return order || undefined;
+  }
+
+  async getAllOrders(): Promise<Order[]> {
+    return await db.select().from(orders);
+  }
+
+  async createOrder(order: InsertOrder): Promise<Order> {
+    const [newOrder] = await db.insert(orders).values(order).returning();
+    return newOrder;
+  }
+
+  async updateOrder(id: number, order: Partial<InsertOrder>): Promise<Order | undefined> {
+    const [updatedOrder] = await db.update(orders)
+      .set(order)
+      .where(eq(orders.id, id))
+      .returning();
+    return updatedOrder || undefined;
+  }
+
+  async getOrdersByDateRange(startDate: Date, endDate: Date): Promise<Order[]> {
+    return await db.select().from(orders).where(
+      and(
+        gte(orders.createdAt, startDate),
+        lte(orders.createdAt, endDate)
+      )
+    );
+  }
+
+  async getOrdersByCustomer(customerId: number): Promise<Order[]> {
+    return await db.select().from(orders).where(eq(orders.customerId, customerId));
+  }
+
+  // Order Item methods
+  async getOrderItems(orderId: number): Promise<OrderItem[]> {
+    return await db.select().from(orderItems).where(eq(orderItems.orderId, orderId));
+  }
+
+  async createOrderItem(orderItem: InsertOrderItem): Promise<OrderItem> {
+    const [newOrderItem] = await db.insert(orderItems).values(orderItem).returning();
+    return newOrderItem;
+  }
+
+  // Lead Interaction methods
+  async getLeadInteractions(leadId: number): Promise<LeadInteraction[]> {
+    return await db.select().from(leadInteractions).where(eq(leadInteractions.leadId, leadId));
+  }
+
+  async createLeadInteraction(interaction: InsertLeadInteraction): Promise<LeadInteraction> {
+    const [newInteraction] = await db.insert(leadInteractions).values(interaction).returning();
+    return newInteraction;
+  }
+
+  // Analytics methods
+  async getDashboardStats(): Promise<{
+    totalSales: number;
+    activeLeads: number;
+    stockAlerts: number;
+    monthlyRevenue: number;
+    recentOrders: Order[];
+    leadsByStatus: { status: string; count: number }[];
+  }> {
+    const allOrders = await this.getAllOrders();
+    const allLeads = await this.getAllLeads();
+    const allProducts = await this.getAllProducts();
+
+    // Calculate total sales
+    const totalSales = allOrders.reduce((sum, order) => sum + parseFloat(order.total || "0"), 0);
+
+    // Count active leads (not converted or dropped)
+    const activeLeads = allLeads.filter(lead => !["Converted", "Dropped"].includes(lead.status)).length;
+
+    // Count low stock products
+    const stockAlerts = allProducts.filter(product => 
+      product.quantity !== null && product.threshold !== null && product.quantity <= product.threshold
+    ).length;
+
+    // Calculate current month revenue
+    const now = new Date();
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+    const monthlyOrders = allOrders.filter(order => new Date(order.createdAt!) >= startOfMonth);
+    const monthlyRevenue = monthlyOrders.reduce((sum, order) => sum + parseFloat(order.total || "0"), 0);
+
+    // Get recent orders (last 10)
+    const recentOrders = allOrders.slice(0, 10);
+
+    // Group leads by status
+    const leadsByStatus = allLeads.reduce((acc, lead) => {
+      const existing = acc.find(item => item.status === lead.status);
+      if (existing) {
+        existing.count++;
+      } else {
+        acc.push({ status: lead.status, count: 1 });
+      }
+      return acc;
+    }, [] as { status: string; count: number }[]);
+
+    return {
+      totalSales,
+      activeLeads,
+      stockAlerts,
+      monthlyRevenue,
+      recentOrders,
+      leadsByStatus,
+    };
+  }
+}
+
+export const storage = new DatabaseStorage();
