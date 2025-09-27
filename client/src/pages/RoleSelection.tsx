@@ -1,6 +1,7 @@
 import { useAuth } from "@/contexts/AuthContext";
 import { useLocation } from "wouter";
 import { useEffect } from "react";
+import { useAppConfig } from "@/contexts/AppConfigContext";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { LayoutDashboard, Users, Package, ShoppingCart, BarChart3, Settings } from "lucide-react";
@@ -39,6 +40,7 @@ const roleConfigs = {
 export default function RoleSelection() {
   const { appUser } = useAuth();
   const [, setLocation] = useLocation();
+  const { appName } = useAppConfig();
 
   useEffect(() => {
     // If user has only one role or is accessing from a specific route, redirect
@@ -80,7 +82,7 @@ export default function RoleSelection() {
             <span className="text-white font-inter font-bold text-3xl">P</span>
           </div>
           <h1 className="text-3xl font-inter font-bold text-neutral-dark mb-2">
-            Welcome to PAVAN
+            Welcome to {appName}
           </h1>
           <p className="text-gray-600">
             Hello {appUser.name}, select your workspace to continue
